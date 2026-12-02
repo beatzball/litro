@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { pageReset } from '@beatzball/litro/runtime/page-reset.js';
-import type { ExecResult } from '@beatzball/sandpiper';
+import type { ExecResult } from '@beatzball/sandpiper-client';
 
 @customElement('run-output')
 export class RunOutput extends LitElement {

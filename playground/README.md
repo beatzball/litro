@@ -22,7 +22,7 @@ flowchart LR
     store[("Coder history<br/>bounded logs")]
     tool["run-code tool<br/>argv only, 10 s timeout"]
     bind["Machine bindings<br/>machines.ts<br/>principal + agent + session + transport<br/>live and rate limits"]
-    client["sandpiper client<br/>vendor/sandpiper"]
+    client["sandpiper client<br/>@beatzball/sandpiper-client"]
     route --> guard --> agent --> tool
     agent --- store
     mcp --> guard2["Access guard"] --> tool
@@ -247,22 +247,10 @@ connection with a nonzero exit code. The test destroys its machine and removes
 its temporary bindings. It skips when `SANDPIPER_URL` is unset. A configured URL
 with a missing token is a failure.
 
-## Vendored client
+## Sandpiper client
 
-`vendor/sandpiper/` is a built copy of the dependency-free
-`@beatzball/sandpiper` client. The relative `file:vendor/sandpiper` dependency
-works in a fresh standalone clone and CI. It needs no sibling checkout or npm
-publish. `SOURCE.json` records the upstream package version and a digest of
-the copied files. The Apache 2.0 license is included.
-
-To refresh it, build `clients/ts` in a sandpiper checkout with `npm ci` and
-`npm run build`. From this repository, set the source directory explicitly:
-
-```sh
-SANDPIPER_CLIENT_DIR=../sandpiper/clients/ts node scripts/refresh-sandpiper-client.mjs
-pnpm install --force
-```
-
-The script also accepts a relative directory as its first argument. It copies
-only built JavaScript, declarations, and the license. It records no local path.
-Review the vendor and lockfile diffs before committing a refresh.
+The playground uses the published
+[`@beatzball/sandpiper-client`](https://www.npmjs.com/package/@beatzball/sandpiper-client)
+package, version `^0.1.0`. It has no runtime dependencies and needs Node.js
+22.18 or later. To upgrade it, change the range in `package.json`, run
+`pnpm install`, and read the lockfile diff.

@@ -574,9 +574,9 @@ importers:
       '@beatzball/litro-native':
         specifier: workspace:^
         version: link:../packages/litro-native
-      '@beatzball/sandpiper':
-        specifier: file:vendor/sandpiper
-        version: file:playground/vendor/sandpiper
+      '@beatzball/sandpiper-client':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@lit-labs/ssr':
         specifier: ^3.3.0
         version: 3.3.1
@@ -855,9 +855,9 @@ packages:
     resolution: {integrity: sha512-LwdZHpScM4Qz8Xw2iKSzS+cfglZzJGvofQICy7W7v4caru4EaAmyUuO6BGrbyQ2mYV11W0U8j5mBhd14dd3B0A==}
     engines: {node: '>=6.9.0'}
 
-  '@beatzball/sandpiper@file:playground/vendor/sandpiper':
-    resolution: {directory: playground/vendor/sandpiper, type: directory}
-    engines: {node: '>=22'}
+  '@beatzball/sandpiper-client@0.1.0':
+    resolution: {integrity: sha512-oR6inSE8Ek9FKPyv0Xiy8+7ktzn8bo5hjVPlqtUfrgQ3XfvheLCgvVQEh8WWH87GVgIVrAp+NkhPoEpEi5P5mw==}
+    engines: {node: '>=22.18'}
 
   '@changesets/apply-release-plan@7.1.0':
     resolution: {integrity: sha512-yq8ML3YS7koKQ/9bk1PqO0HMzApIFNwjlwCnwFEXMzNe8NpzeeYYKCmnhWJGkN8g7E51MnWaSbqRcTcdIxUgnQ==}
@@ -5645,7 +5645,7 @@ snapshots:
       '@babel/helper-string-parser': 7.27.1
       '@babel/helper-validator-identifier': 7.28.5
 
-  '@beatzball/sandpiper@file:playground/vendor/sandpiper': {}
+  '@beatzball/sandpiper-client@0.1.0': {}
 
   '@changesets/apply-release-plan@7.1.0':
     dependencies:
