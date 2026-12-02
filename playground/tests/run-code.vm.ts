@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { TOOL_CONFIG, type UIResult } from '@beatzball/litro-agent';
-import { Sandpiper } from '@beatzball/sandpiper';
+import { Sandpiper } from '@beatzball/sandpiper-client';
 import { authenticatedContext } from './coder-context.js';
 import { coderIdentity } from '../server/coder-auth.js';
 import runCode from '../agents/coder/tools/run-code.js';

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sandpiper, type MachineInfo } from '@beatzball/sandpiper';
+import { Sandpiper, type MachineInfo } from '@beatzball/sandpiper-client';
 import { TOOL_CONFIG, type UIResult } from '@beatzball/litro-agent';
 import { sessionMachines } from '../server/machines.js';
 import { authenticatedContext, identity, testToken } from './coder-context.js';
@@ -32,6 +32,10 @@ vi.mock('node:fs/promises', async (load) => {
   } };
 });
 
+/** The host's machine record. The client rejects a reply that lacks a field. */
+const info = (id: string, nextState: MachineInfo['state']): MachineInfo =>
+  ({ id, state: nextState, reason: null, template: 'node', createdAt: 1 });
+
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'litro-run-code-'));
   vi.stubEnv('CODER_ACCESS_TOKEN', testToken);
@@ -55,10 +59,10 @@ beforeEach(async () => {
       for await (const chunk of req) body += chunk;
       expect(JSON.parse(body)).toEqual({ template: 'node' });
       creates++;
-      res.writeHead(201).end(JSON.stringify({ id: `m_${creates.toString(16).padStart(16, '0')}` }));
+      res.writeHead(201).end(JSON.stringify(info(`m_${creates.toString(16).padStart(16, '0')}`, 'starting')));
     } else if (req.method === 'GET') {
       if (infoFailure) res.writeHead(infoFailure).end(JSON.stringify({ error: 'Cannot read machine' }));
-      else res.end(JSON.stringify({ state }));
+      else res.end(JSON.stringify(info(req.url?.split('/')[3] ?? '', state)));
     } else if (req.url?.endsWith('/exec')) {
       let body = '';
       for await (const chunk of req) body += chunk;
@@ -67,10 +71,12 @@ beforeEach(async () => {
       const event = (type: string, seq: number, extra: Record<string, unknown>) =>
         JSON.stringify({ type, machine: id, exec: 'e_1', time: 1, seq, ...extra }) + '\n';
       res.setHeader('content-type', 'application/x-ndjson');
-      res.end(event('exec.stdout', 1, { data: Buffer.from(stdout).toString('base64') }) +
-        event('exec.stderr', 2, { data: Buffer.from(stderr).toString('base64') }) +
-        (timedOut ? event('exec.timedout', 3, { timeoutMs: 10000 }) :
-          event('exec.exited', 3, { code: exitCode, stdoutTruncated: false, stderrTruncated: false })));
+      // The client requires exec.started first, as the real host sends it.
+      res.end(event('exec.started', 1, { cmd: (executions.at(-1) as { cmd: string[] }).cmd }) +
+        event('exec.stdout', 2, { data: Buffer.from(stdout).toString('base64') }) +
+        event('exec.stderr', 3, { data: Buffer.from(stderr).toString('base64') }) +
+        (timedOut ? event('exec.timedout', 4, { timeoutMs: 10000 }) :
+          event('exec.exited', 4, { code: exitCode, stdoutTruncated: false, stderrTruncated: false })));
     } else if (req.method === 'DELETE') {
       destroys++;
       res.writeHead(destroyFailure ? 500 : 204).end();
@@ -213,7 +219,10 @@ describe('session machines', () => {
       return response;
     });
     const manager = () => sessionMachines(new Sandpiper({ baseUrl: url, token: 'test-token' }), directory, url, { global: 1 });
-    await expect(manager().forSession(identity(), options)).rejects.toThrow('Response lost');
+    // The client wraps a failed fetch in ConnectionError and keeps it as the cause.
+    await expect(manager().forSession(identity(), options)).rejects.toMatchObject({
+      name: 'ConnectionError', cause: { message: 'Response lost' },
+    });
     lost.mockRestore();
     await expect(manager().forSession(identity(), options)).rejects.toThrow('uncertain outcome');
     await expect(manager().forSession(identity('other', 'bob'), options)).rejects.toThrow('global live machine limit');
@@ -261,7 +270,9 @@ describe('session machines', () => {
     const manager = bindings();
     await manager.forSession(identity('session'), options);
     const unavailable = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Connection refused'));
-    await expect(manager.forSession(identity('session'), options)).rejects.toThrow('Connection refused');
+    await expect(manager.forSession(identity('session'), options)).rejects.toMatchObject({
+      name: 'ConnectionError', cause: { message: 'Connection refused' },
+    });
     unavailable.mockRestore();
     expect(creates).toBe(1);
   });
@@ -321,7 +332,7 @@ describe('run-code tool', () => {
       if (String(input).endsWith('/exec')) return new Response('');
       return original(input, init);
     });
-    await expect(execute()).rejects.toThrow('Exec stream ended');
+    await expect(execute()).rejects.toThrow('The exec stream ended before a terminal event');
     expect(interrupted.mock.calls.filter(([url]) => String(url).endsWith('/exec'))).toHaveLength(1);
     interrupted.mockRestore();
   });

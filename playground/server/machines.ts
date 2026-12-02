@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { AgentError } from '@beatzball/litro-agent';
-import { Sandpiper } from '@beatzball/sandpiper';
+import { Sandpiper } from '@beatzball/sandpiper-client';
 import type { CoderIdentity } from './coder-auth.js';
 import { coderLock } from './coder-lock.js';
 
@@ -74,7 +74,7 @@ export function sessionMachines(client: Sandpiper, directory: string, scope: str
       ledger.bindings[bindingKey] = { principal: identity.principal, scope };
       await save(ledger);
       let machine;
-      try { machine = await client.createMachine({ template }); }
+      try { ({ machine } = await client.createMachine({ template })); }
       catch (error) {
         // Only explicit pre-allocation rejection can release the reservation.
         // Lost responses and server errors remain charged, even across reloads.
