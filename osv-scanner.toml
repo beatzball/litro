@@ -33,6 +33,10 @@
 #   2026-11-21. An ignore that no longer matches is reported as unused and must
 #   be deleted, which is what happened to all three.
 #
+#   "Production path, fix only in a major the parent does not accept" -- tar
+#   GHSA-25mm-r35j-6hgm (added 2026-12-02, issue 319). A fix exists, so it is
+#   not "no upstream fix"; it ships, so it is not dev-only.
+#
 #   "Matched by a range the advisory itself contradicts" -- four Nuxt
 #   advisories (GHSA-vjh5-4x84-xrqp, GHSA-f3x9-2chm-73c8, GHSA-hf59-9xwc-2g4p,
 #   GHSA-96x6-fvhx-49hg), where we already run the version each advisory names
@@ -98,6 +102,17 @@ reason = "Medium severity, below the high threshold this audit enforces, and dev
 # harmless.
 
 # (No entries. See the header for the three that have left.)
+
+# --- Production path, fix only in a major the parent does not accept (NOT dev-only) ---
+#
+# The advisory reaches a published package, and a fixed release exists, but
+# only as a new major that the package's own parent does not declare. Say
+# which parent, what it declares, and why the affected code is or is not
+# reached. Delete the entry as soon as the parent accepts the fixed major.
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm" # tar 7.5.22 in pnpm-lock.yaml; 7.5.23 in benchmarks/apps/nuxt, benchmarks/apps/hn-nuxt, benchmarks/mcp/apps/litro (High, CVSS 7.1)
+reason = "Ships to users, and the fix is a major its only parent does not accept. Checked 2026-12-02. The advisory (https://api.osv.dev/v1/vulns/GHSA-25mm-r35j-6hgm) has one range, {introduced 7.5.22, fixed 8.0.0}, so every 7.x from 7.5.22 on is affected, including 7.5.24, the newest 7.x; the only fixed release is tar 8.0.0, a major that declares engines node >=22. PATH: `pnpm why -r tar` reports one path, @beatzball/litro (dependencies) -> nitropack 2.13.4 -> @vercel/nft 1.10.2 -> @mapbox/node-pre-gyp 2.0.3 -> tar 7.5.22, so it is installed for users of a published package. The three npm benchmark lockfiles that carry tar 7.5.23 reach it the same way, nitropack -> @vercel/nft -> @mapbox/node-pre-gyp (`npm ls tar --package-lock-only`). WHY IT CANNOT MOVE: @mapbox/node-pre-gyp 2.0.3, its latest release, declares tar ^7.4.0, and this repo supports Node ^20.19.0 (root engines), which tar 8 drops; an override would hand node-pre-gyp a major it does not declare. EXPOSURE: the advisory is a hang in UnpackSync, the synchronous extractor, which never completes after a failing entry. tar builds an UnpackSync only when the caller passes `sync: true`. node-pre-gyp 2.0.3 calls tar.extract without it (lib/install.js, lib/testpackage.js), and @vercel/nft loads node-pre-gyp only so its static analysis can resolve `binary.find(...)` paths (lib/pre-binding.js, lib/util/versioning.js, lib/util/napi.js, none of which load tar); it never runs node-pre-gyp's install. Nothing on this path reaches the affected code. Revisit when @mapbox/node-pre-gyp accepts tar 8 (or @vercel/nft stops depending on it) and the repo's Node floor is 22: then override tar to ^8 and delete this entry."
 
 # --- Matched by a range the advisory itself contradicts ---
 #

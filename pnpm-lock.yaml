@@ -7,7 +7,7 @@ settings:
 overrides:
   serialize-javascript: '>=7.1.3'
   tar: '>=7.5.11'
-  node-forge: '>=1.4.3'
+  node-forge: '>=1.4.4'
   picomatch: '>=4.0.4'
   lodash: '>=4.18.0'
   defu: '>=6.1.5'
@@ -19,8 +19,8 @@ overrides:
   js-yaml@3: ^3.15.2
   js-yaml@4: ^4.3.2
   nanoid@3: ^3.3.18
-  ws@7: ^7.5.11
-  ws@8: ^8.21.0
+  ws@7: ^7.5.14
+  ws@8: ^8.23.0
   form-data: '>=4.0.6'
   compression: '>=1.8.2'
   proxy-addr: '>=2.0.8'
@@ -33,9 +33,11 @@ overrides:
   zod@4: ^4.6.6
   qs: '>=6.16.1'
   '@hono/node-server': '>=2.1.3'
-  glob: '>=14.0.2'
-  minimatch@5: ^11.0.1
-  minimatch@9: ^11.0.1
+  glob: ^14.0.6
+  minimatch@5: ^11.0.8
+  minimatch@9: ^11.0.8
+  cross-spawn@7: ^7.1.0
+  terser@5: ^5.51.3
 
 importers:
 
@@ -98,13 +100,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   benchmarks/apps/hn-litro-elena:
     dependencies:
@@ -126,13 +128,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   benchmarks/apps/hn-litro-fast:
     dependencies:
@@ -154,13 +156,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   benchmarks/apps/litro:
     dependencies:
@@ -185,13 +187,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   benchmarks/mock-api:
     dependencies:
@@ -256,16 +258,16 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   docs-ssr:
     dependencies:
@@ -320,13 +322,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   packages/create-litro:
     devDependencies:
@@ -347,7 +349,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   packages/docs-content: {}
 
@@ -401,7 +403,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   packages/framework:
     dependencies:
@@ -437,7 +439,7 @@ importers:
         version: 3.3.2
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       pathe:
         specifier: ^1.1.2
         version: 1.1.2
@@ -467,7 +469,7 @@ importers:
         version: 11.0.5
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
     devDependencies:
       '@elenajs/core':
         specifier: 1.0.0
@@ -492,7 +494,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   packages/litro-agent:
     dependencies:
@@ -532,13 +534,13 @@ importers:
         version: 3.3.2
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   packages/litro-native:
     devDependencies:
@@ -547,7 +549,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   packages/litro-router:
     devDependencies:
@@ -559,7 +561,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   playground:
     dependencies:
@@ -599,16 +601,16 @@ importers:
         version: 22.19.13
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
       vitest:
         specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+        version: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   playground-11ty:
     dependencies:
@@ -630,13 +632,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-elena:
     dependencies:
@@ -655,13 +657,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-fast:
     dependencies:
@@ -683,13 +685,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-starlight:
     dependencies:
@@ -717,13 +719,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-starlight-elena:
     dependencies:
@@ -748,13 +750,13 @@ importers:
         version: 1.58.2
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-starlight-fast:
     dependencies:
@@ -782,13 +784,13 @@ importers:
         version: 1.58.2
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   playground-supernova:
     dependencies:
@@ -816,13 +818,13 @@ importers:
     devDependencies:
       nitropack:
         specifier: ^2.13.4
-        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+        version: 2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
       vite:
         specifier: ^8.1.6
-        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+        version: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
 packages:
 
@@ -1474,8 +1476,8 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
-  '@isaacs/nonrecursive-glob-match@1.0.3':
-    resolution: {integrity: sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==}
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2981,8 +2983,8 @@ packages:
   cross-argv@2.0.0:
     resolution: {integrity: sha512-YIaY9TR5Nxeb8SMdtrU8asWVM4jqJDNDYlKV21LxtYcfNJhp1kEsgSa6qXwXgzN0WQWGODps0+TlGp2xQSHwOg==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crossws@0.3.5:
@@ -3496,8 +3498,8 @@ packages:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
     engines: {node: '>= 6'}
 
-  glob@14.0.3:
-    resolution: {integrity: sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow==}
+  glob@14.0.7:
+    resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
     engines: {node: 18 || 20 || >=22}
 
   globby@11.1.0:
@@ -4190,9 +4192,9 @@ packages:
     resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
     engines: {node: '>=6'}
 
-  minimatch@11.0.3:
-    resolution: {integrity: sha512-iny/40PEGkNJQ5/Pv6z3nm6FbRAby32GeZRjCUJk2WnNDbgPSTcdI+DDvLqsgBdD4cD5sMtMheqPPnehCCa8Nw==}
-    engines: {node: 18 || 20 || >=22}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
@@ -4278,8 +4280,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  node-forge@1.4.3:
-    resolution: {integrity: sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==}
+  node-forge@1.4.4:
+    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -5007,8 +5009,8 @@ packages:
     resolution: {integrity: sha512-wK0Ri4fOGjv/XPy8SBHZChl8CM7uMc5VML7SqiQ0zG7+J5Vr+RMQDoHa2CNT6KHUnTGIXH34UDMkPzAUyapBZg==}
     engines: {node: '>=8'}
 
-  terser@5.46.0:
-    resolution: {integrity: sha512-jTwoImyr/QbOWFFso3YoU3ik0jBBDJ6JTOQiy/J2YxVJdZCc+5u7skhNwiOR3FQIygFqVUPHl7qbbxtjW2K3Qg==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -5351,7 +5353,7 @@ packages:
       sass-embedded: '*'
       stylus: '*'
       sugarss: '*'
-      terser: ^5.16.0
+      terser: ^5.51.3
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
@@ -5392,7 +5394,7 @@ packages:
       sass-embedded: ^1.70.0
       stylus: '>=0.54.8'
       sugarss: ^5.0.0
-      terser: ^5.16.0
+      terser: ^5.51.3
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
@@ -5518,8 +5520,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@7.5.11:
-    resolution: {integrity: sha512-zS54Oen9bITtp7kp2XM3AydrCIq1D+HwJOuH+c+e4LfpL/lotP5osijd+UoMnxwAam1GN8R4KtLAyIrIcBNpiA==}
+  ws@7.5.14:
+    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -5530,8 +5532,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -6109,7 +6111,7 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  '@isaacs/nonrecursive-glob-match@1.0.3': {}
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -6213,7 +6215,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.18.0)
       content-type: 1.0.5
       cors: 2.8.6
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       express: 5.2.1
@@ -6745,7 +6747,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.4
       smob: 1.6.1
-      terser: 5.46.0
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.62.2
 
@@ -6958,7 +6960,7 @@ snapshots:
       '@sentry/node-core': 9.47.1(@opentelemetry/api@1.9.1)(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/instrumentation@0.57.2(@opentelemetry/api@1.9.1))(@opentelemetry/resources@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.40.0)
       '@sentry/opentelemetry': 9.47.1(@opentelemetry/api@1.9.1)(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.40.0)
       import-in-the-middle: 1.15.0
-      minimatch: 11.0.3
+      minimatch: 11.0.10
     transitivePeerDependencies:
       - supports-color
 
@@ -7078,7 +7080,7 @@ snapshots:
       async-sema: 3.1.1
       bindings: 1.5.0
       estree-walker: 2.0.2
-      glob: 14.0.3
+      glob: 14.0.7
       graceful-fs: 4.2.11
       node-gyp-build: 4.8.4
       picomatch: 4.0.4
@@ -7095,13 +7097,13 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 1.2.0
 
-  '@vitest/mocker@2.1.9(vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0))':
+  '@vitest/mocker@2.1.9(vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0))':
     dependencies:
       '@vitest/spy': 2.1.9
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
 
   '@vitest/pretty-format@2.1.9':
     dependencies:
@@ -7185,7 +7187,7 @@ snapshots:
 
   archiver-utils@5.0.2:
     dependencies:
-      glob: 14.0.3
+      glob: 14.0.7
       graceful-fs: 4.2.11
       is-stream: 2.0.1
       lazystream: 1.0.1
@@ -7595,7 +7597,7 @@ snapshots:
 
   cross-argv@2.0.0: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -7928,7 +7930,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -8142,9 +8144,9 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@14.0.3:
+  glob@14.0.7:
     dependencies:
-      minimatch: 11.0.3
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -8515,7 +8517,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.0
+      ws: 8.23.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -8579,7 +8581,7 @@ snapshots:
       speedline-core: 1.4.3
       third-party-web: 0.27.0
       tldts-icann: 7.0.27
-      ws: 7.5.11
+      ws: 7.5.14
       yargs: 17.7.2
       yargs-parser: 21.1.1
     transitivePeerDependencies:
@@ -8657,7 +8659,7 @@ snapshots:
       http-shutdown: 1.2.2
       jiti: 2.6.1
       mlly: 1.8.2
-      node-forge: 1.4.3
+      node-forge: 1.4.4
       pathe: 2.0.3
       std-env: 4.2.0
       tinyclip: 0.1.15
@@ -9075,9 +9077,9 @@ snapshots:
 
   mimic-fn@2.1.0: {}
 
-  minimatch@11.0.3:
+  minimatch@11.0.10:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.0.3
+      '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
   minimatch@3.1.5:
@@ -9119,7 +9121,7 @@ snapshots:
 
   netmask@2.0.2: {}
 
-  nitropack@2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)):
+  nitropack@2.13.4(rolldown@1.2.15)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.4.2
       '@rollup/plugin-alias': 6.0.0(rollup@4.62.2)
@@ -9184,7 +9186,7 @@ snapshots:
       uncrypto: 0.1.3
       unctx: 2.5.0
       unenv: 2.0.0-rc.24
-      unimport: 6.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+      unimport: 6.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       unplugin-utils: 0.3.1
       unstorage: 1.17.5(db0@0.3.4)(ioredis@5.11.1)
       untyped: 2.0.0
@@ -9245,7 +9247,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  node-forge@1.4.3: {}
+  node-forge@1.4.4: {}
 
   node-gyp-build@4.8.4: {}
 
@@ -9511,7 +9513,7 @@ snapshots:
       devtools-protocol: 0.0.1581282
       typed-query-selector: 2.12.1
       webdriver-bidi-protocol: 0.4.1
-      ws: 8.21.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -9583,7 +9585,7 @@ snapshots:
 
   readdir-glob@1.1.3:
     dependencies:
-      minimatch: 11.0.3
+      minimatch: 11.0.10
 
   readdirp@5.0.0: {}
 
@@ -9965,7 +9967,7 @@ snapshots:
 
   spawndamnit@3.0.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   speedline-core@1.4.3:
@@ -10108,7 +10110,7 @@ snapshots:
 
   term-size@2.2.1: {}
 
-  terser@5.46.0:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.11
       acorn: 8.16.0
@@ -10243,7 +10245,7 @@ snapshots:
       trough: 2.2.0
       vfile: 6.0.3
 
-  unimport@6.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)):
+  unimport@6.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)):
     dependencies:
       acorn: 8.16.0
       escape-string-regexp: 5.0.0
@@ -10257,7 +10259,7 @@ snapshots:
       scule: 1.3.0
       strip-literal: 3.1.0
       tinyglobby: 0.2.17
-      unplugin: 3.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0))
+      unplugin: 3.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0))
       unplugin-utils: 0.3.1
     optionalDependencies:
       rolldown: 1.2.15
@@ -10310,7 +10312,7 @@ snapshots:
       picomatch: 4.0.4
       webpack-virtual-modules: 0.6.2
 
-  unplugin@3.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)):
+  unplugin@3.3.0(esbuild@0.28.1)(rolldown@1.2.15)(rollup@4.62.2)(vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       picomatch: 4.0.4
@@ -10319,7 +10321,7 @@ snapshots:
       esbuild: 0.28.1
       rolldown: 1.2.15
       rollup: 4.62.2
-      vite: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)
+      vite: 8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0)
 
   unstorage@1.17.5(db0@0.3.4)(ioredis@5.11.1):
     dependencies:
@@ -10388,13 +10390,13 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-node@2.1.9(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0):
+  vite-node@2.1.9(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0):
     dependencies:
       cac: 6.7.14
       debug: 4.4.3
       es-module-lexer: 1.7.0
       pathe: 1.1.2
-      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
     transitivePeerDependencies:
       - '@types/node'
       - jiti
@@ -10409,7 +10411,7 @@ snapshots:
       - tsx
       - yaml
 
-  vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0):
+  vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.4)
@@ -10422,10 +10424,10 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.6.1
       lightningcss: 1.33.0
-      terser: 5.46.0
+      terser: 5.51.4
       tsx: 4.21.0
 
-  vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0):
+  vite@8.3.5(@types/node@22.19.13)(esbuild@0.28.1)(jiti@2.6.1)(terser@5.51.4)(tsx@4.21.0):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.4
@@ -10437,13 +10439,13 @@ snapshots:
       esbuild: 0.28.1
       fsevents: 2.3.3
       jiti: 2.6.1
-      terser: 5.46.0
+      terser: 5.51.4
       tsx: 4.21.0
 
-  vitest@2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0):
+  vitest@2.1.9(@types/node@22.19.13)(jiti@2.6.1)(jsdom@25.0.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0):
     dependencies:
       '@vitest/expect': 2.1.9
-      '@vitest/mocker': 2.1.9(vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0))
+      '@vitest/mocker': 2.1.9(vite@6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0))
       '@vitest/pretty-format': 2.1.9
       '@vitest/runner': 2.1.9
       '@vitest/snapshot': 2.1.9
@@ -10459,8 +10461,8 @@ snapshots:
       tinyexec: 0.3.2
       tinypool: 2.2.0
       tinyrainbow: 1.2.0
-      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
-      vite-node: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.21.0)
+      vite: 6.4.5(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
+      vite-node: 2.1.9(@types/node@22.19.13)(jiti@2.6.1)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.21.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.19.13
@@ -10546,9 +10548,9 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.11: {}
+  ws@7.5.14: {}
 
-  ws@8.21.0: {}
+  ws@8.23.1: {}
 
   wsl-utils@0.3.1:
     dependencies:

@@ -24,6 +24,6 @@ Run the protocol, validation and resource checks from the suite with
 all timing samples.
 
 The fixture pins h3 1.15.9 and overrides transitive fflate to 0.7.5 and glob
-to 14.0.2 to resolve the dependency audit findings. These choices affect the
+to 14.0.6 to resolve the dependency audit findings. These choices affect the
 install tree and are included in the committed measurements. The native Litro
 package versions remain unchanged.
