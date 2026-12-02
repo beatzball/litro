@@ -17,23 +17,25 @@
  * mcp:      `litro mcp serve` — serves an agent's tools and its packed ui://
  *           documents to an MCP host over stdio. Keeps stdout for JSON-RPC.
  *
- * preview:  Runs the production server entry (.output/server/index.mjs) directly.
- *           `nitro preview` was removed in Nitro 2.13.
+ * preview:  Serves dist/static/ (SSG) with a built-in static server, or runs the
+ *           production server entry (dist/server/server/index.mjs) directly.
+ *           `nitro preview` was removed in Nitro 2.13. Listens on 127.0.0.1
+ *           unless --host is given, then on 0.0.0.0.
  *
  * Delegates entirely to the `nitro` and `vite` CLI binaries found in the project's
  * node_modules. Does NOT use execa — only Node.js built-in child_process.spawn.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import process from 'node:process';
 import { scanAndWriteClientRoutes } from '../plugins/pages.js';
 import { parsePortArg, resolvePort } from './port.js';
 import { docsCommand } from './docs.js';
 import { mcpAppCommand } from './mcp-app.js';
 import { mcpCommand } from './mcp-serve.js';
+import { previewHost, startStaticPreview } from './static-preview.js';
 
 const [,, command, ...args] = process.argv;
 const cwd = process.cwd();
@@ -222,54 +224,14 @@ switch (command) {
       console.log(`[litro] Portless detected — ${portlessUrlPreview}`);
     }
 
-    // SSG build: serve dist/static/ with a built-in static file server.
+    // SSG build: serve dist/static/ with a built-in static file server. It
+    // serves only files inside dist/static/ (see static-preview.ts).
     const staticDir = join(cwd, 'dist', 'static');
     if (existsSync(staticDir)) {
-      const MIME: Record<string, string> = {
-        '.html': 'text/html; charset=utf-8',
-        '.css':  'text/css; charset=utf-8',
-        '.js':   'text/javascript; charset=utf-8',
-        '.mjs':  'text/javascript; charset=utf-8',
-        '.json': 'application/json; charset=utf-8',
-        '.xml':  'text/xml; charset=utf-8',
-        '.png':  'image/png',
-        '.jpg':  'image/jpeg',
-        '.svg':  'image/svg+xml',
-        '.ico':  'image/x-icon',
-        '.woff2':'font/woff2',
-        '.woff': 'font/woff',
-      };
-      const server = createServer((req, res) => {
-        const url = (req.url ?? '/').split('?')[0];
-        // Candidates: exact path, path + .html, path + /index.html
-        const candidates = [
-          join(staticDir, url),
-          join(staticDir, url + '.html'),
-          join(staticDir, url, 'index.html'),
-        ];
-        const filePath = candidates.find(
-          (p) => existsSync(p) && statSync(p).isFile(),
-        );
-        if (!filePath) {
-          const notFound = join(staticDir, '404.html');
-          if (existsSync(notFound)) {
-            res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
-            createReadStream(notFound).pipe(res);
-          } else {
-            res.writeHead(404);
-            res.end('Not found');
-          }
-          return;
-        }
-        const mime = MIME[extname(filePath)] ?? 'application/octet-stream';
-        res.writeHead(200, { 'content-type': mime });
-        createReadStream(filePath).pipe(res);
-      });
-      const hostname = host ? '0.0.0.0' : undefined;
-      server.listen(port, hostname, () => {
-        const addr = portlessUrlPreview ?? (host ? `http://0.0.0.0:${port}` : `http://localhost:${port}`);
-        console.log(`[litro] Previewing static build at ${addr}`);
-      });
+      // Print the address it really listens on. A Portless URL, if any, is
+      // printed above.
+      const { url } = await startStaticPreview({ staticDir, port, exposed: host });
+      console.log(`[litro] Previewing static build at ${url}`);
       break;
     }
 
@@ -285,9 +247,14 @@ switch (command) {
       );
       process.exit(1);
     }
+    // Nitro's node-server entry listens on NITRO_HOST || HOST, and on every
+    // interface when neither is set. Set both from --host, so a value
+    // inherited from the environment cannot change where it listens.
+    const listenHost = previewHost(host);
     run('node', [entry], {
       PORT: String(port),
-      ...(host && { HOST: '0.0.0.0' }),
+      HOST: listenHost,
+      NITRO_HOST: listenHost,
     });
     break;
   }
@@ -302,8 +269,8 @@ Commands:
   litro dev --host       Expose to network (listen on 0.0.0.0)
   litro build            Build for production (--mode static|server, default: server)
   litro generate         Build static site (alias for litro build --mode static)
-  litro preview          Preview production build
-  litro preview --host   Expose preview server to network
+  litro preview          Preview production build (listens on 127.0.0.1)
+  litro preview --host   Expose preview server to network (listen on 0.0.0.0)
   litro docs sync        Regenerate the docs sidebar from page frontmatter
   litro docs check       Verify pages and sidebar agree (exits 1 on drift)
   litro mcp-app build    Pack mcp-apps/ into MCP Apps ui:// documents
