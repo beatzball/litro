@@ -1,5 +1,11 @@
 # litro
 
+## 0.18.1
+
+### Patch Changes
+
+- 86b0407: `litro preview` serves only files inside dist/static and listens on 127.0.0.1 unless --host is given.
+
 ## 0.18.0
 
 ### Minor Changes
