@@ -18,7 +18,9 @@
 
 import '@microsoft/fast-ssr/install-dom-shim.js';
 import fastSSR from '@microsoft/fast-ssr';
+import { skipDefinitionSubscriptions } from './ssr-subscriptions.js';
 
 const ssrResult = fastSSR({ renderMode: 'async' });
+skipDefinitionSubscriptions();
 
 export const templateRenderer: ReturnType<typeof fastSSR>['templateRenderer'] = ssrResult.templateRenderer;

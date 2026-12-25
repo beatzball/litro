@@ -114,6 +114,9 @@ export const fastAdapter: FrameworkAdapter = {
       `import _fastSSR from '@microsoft/fast-ssr';`,
       `var _ssrResult = _fastSSR({ renderMode: 'async' });`,
       `globalThis.__litro_fast_template_renderer__ = _ssrResult.templateRenderer;`,
+      // Without this, FAST keeps every rendered element in memory.
+      `import { skipDefinitionSubscriptions as _skipSubs } from '@beatzball/litro/adapter/fast/ssr-subscriptions';`,
+      `_skipSubs();`,
       // 3. <litro-link>: the element has to be in the server registry or FAST
       //    SSR prints a bare tag with no shadow root and no <a href>, which
       //    leaves every link dead with JavaScript off. It is imported after
