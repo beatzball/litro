@@ -24,12 +24,14 @@
  */
 
 import type { Nitro } from 'nitropack';
-import fastGlob from 'fast-glob';
 import { resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
+import { clientFilesWithFetchers } from './client-fetchers.js';
+import { scanPageFiles } from './page-files.js';
 import { resolveAdapter } from '../adapter/resolve.js';
 import sideEffectsPlugin from './side-effects.js';
+import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
 import {
   appSetsInlineScriptsFalse,
@@ -43,30 +45,6 @@ import type { LitroRoute } from '../types/route.js';
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Scans `pages/` under the given root directory and returns all page files
- * as absolute paths, sorted lexicographically.
- */
-async function scanPageFiles(rootDir: string): Promise<string[]> {
-  const pagesDir = resolve(rootDir, 'pages');
-
-  const files = await fastGlob('**/*.{ts,tsx}', {
-    cwd: pagesDir,
-    absolute: true,
-    followSymbolicLinks: true,
-    onlyFiles: true,
-    ignore: [
-      '**/*.d.ts',     // TypeScript declaration files — never page routes
-      '**/*.test.ts',  // Test files
-      '**/*.spec.ts',  // Spec files
-      '**/-*.ts',      // Dash-prefixed files are disabled routes
-      '**/-*.tsx',
-    ],
-  });
-
-  return files.sort();
-}
 
 /** Absolute path of the on-disk stub file. Relative import specifiers in the
  *  physical stub are computed relative to this location. */
@@ -328,6 +306,9 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // pulls in do not, and SSR prints unexpanded tags. See side-effects.ts.
   sideEffectsPlugin(nitro);
 
+  // Never write the server bundle into the public folder — see output-dirs.ts.
+  keepServerPrivate(nitro);
+
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts
   // ---------------------------------------------------------------------------
@@ -503,6 +484,21 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // Run the scan immediately — this function is called from build:before, so
   // the manifest will be ready before rollup processes the server routes.
   await runScan();
+
+  // Server code in the client build — see plugins/client-fetchers.ts.
+  if (!nitro.options.dev) {
+    const files = await clientFilesWithFetchers(
+      servedClientDir(),
+      resolve(nitro.options.rootDir, 'public'),
+    );
+    if (files.length > 0) {
+      nitro.logger.warn(
+        `[litro] The client build contains definePageData() fetchers, so their source is public: ` +
+          `${files.slice(0, 3).join(', ')}${files.length > 3 ? ', ...' : ''}. Build with \`litro build\`, ` +
+          'or add litroEntryPlugin() from @beatzball/litro/vite to vite.config.ts.',
+      );
+    }
+  }
 
   // Re-scan on dev file changes (Nitro 2.x hook name: 'dev:reload').
   //

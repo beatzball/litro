@@ -109,9 +109,9 @@ When a docs page imports a utility that uses `node:fs` or the Markdown
 toolchain, the site's `vite.config.ts` resolves that import to a stub for the
 browser build.
 
-**Why:** `definePageData` and `generateRoutes` run only on the server, but Vite
-still follows every top-level import in the page file and fails to bundle
-Node-only code.
+**Why:** `litro build` drops an import that only `definePageData` or
+`generateRoutes` uses (BUILD-012), but `litro dev` serves the page file as it
+is, and the browser then loads every import in it. Node-only code fails there.
 
 A stub replaces a module; it never re-types that module's data. The package
 stub re-exports `ALL_PACKAGE_SLUGS` from
