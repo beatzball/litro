@@ -2,12 +2,12 @@ import { html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts, getGlobalData } from 'litro:content';
+import { toSummary, type PostSummary } from '../src/post-summary.js';
 import '../src/components/litro-footer.js';
 
 export interface HomeData {
-  recentPosts: Post[];
+  recentPosts: PostSummary[];
   siteTitle: string;
   siteDescription: string;
 }
@@ -20,7 +20,7 @@ export const pageData = definePageData(async (_event) => {
     getGlobalData(),
   ]);
   return {
-    recentPosts,
+    recentPosts: recentPosts.map(toSummary),
     siteTitle: String(metadata.title ?? '{{projectName}}'),
     siteDescription: String(metadata.description ?? ''),
   } satisfies HomeData;
