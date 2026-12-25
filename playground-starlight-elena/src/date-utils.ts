@@ -5,6 +5,9 @@
 export function formatDate(date: Date | string): string {
   const d = date instanceof Date ? date : new Date(date as string);
   return d.toLocaleDateString('en-US', {
+    // A post date is a calendar day, stored as midnight UTC. Formatting it in
+    // the reader's zone shows the day before anywhere west of UTC.
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
     day: 'numeric',

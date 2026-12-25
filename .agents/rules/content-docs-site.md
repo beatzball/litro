@@ -18,15 +18,17 @@ names both files.
 ### CONTENT-002 — Format content dates with `toLocalDate()`
 
 Any code that displays `Post.date` passes it through `toLocalDate()` before
-`toLocaleDateString()` or local-time accessors.
+`toLocaleDateString()` or local-time accessors, or formats it with
+`timeZone: 'UTC'`.
 
 **Why:** YAML dates arrive as `Date` objects at UTC midnight, and after the JSON
 round-trip into `__litro_data__` they are ISO strings. Both show the previous
 day in timezones behind UTC. The server HTML and the hydrated client can
 disagree.
 
-**Check:** `packages/docs-ui/src/date-utils.ts`. Test with a browser timezone
-behind UTC.
+**Check:** `packages/docs-ui/src/date-utils.ts`. The recipes format with
+`timeZone: 'UTC'`; `packages/create-litro/src/recipe-dates.test.ts` covers
+them. Test with a browser timezone behind UTC.
 
 ### CONTENT-003 — Raw HTML in Markdown needs `rehype-raw` and a language class
 
