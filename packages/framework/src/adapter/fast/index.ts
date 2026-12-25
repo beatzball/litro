@@ -11,6 +11,7 @@
 
 import type { ViewTemplate } from '@microsoft/fast-element';
 import type { FrameworkAdapter } from '../types.js';
+import { batchRenderResult } from '../stream.js';
 import { escapeBoundValues } from './ssr-escape.js';
 
 /**
@@ -51,11 +52,7 @@ async function* renderFastPage(
     ? templateRenderer.render(await pageTemplate(tag), undefined, { serverData })
     : templateRenderer.render(`<${tag}></${tag}>`);
 
-  for await (const chunk of result) {
-    if (typeof chunk === 'string') {
-      yield chunk;
-    }
-  }
+  yield* batchRenderResult(result);
 }
 
 /** One compiled `<page-x :serverData="...">` template per page tag. It holds
