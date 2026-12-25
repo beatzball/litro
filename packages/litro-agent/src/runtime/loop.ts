@@ -66,7 +66,8 @@ function buildToolSpecs(tools: Map<string, ToolDefinition>): ToolSpec[] {
  *  the accumulated final text of past turns, never their tool exchanges. */
 async function replayMessages(store: SessionStore, sessionId: string): Promise<ChatMessage[]> {
   const out: ChatMessage[] = [];
-  for await (const ev of store.read(sessionId)) {
+  for await (const ev of store.read(sessionId, 0, { kinds: ['message'] })) {
+    // A custom store may ignore `kinds` and yield everything.
     if (ev.kind !== 'message') continue;
     const p = ev.payload as { role: 'user' | 'assistant'; text: string };
     out.push({ role: p.role, content: p.text });

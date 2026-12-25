@@ -30,7 +30,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AgentError } from '../errors.js';
 import { validateSessionId } from './file.js';
-import type { SessionEvent, SessionLease, SessionStore } from './types.js';
+import type { SessionEvent, SessionLease, SessionReadOptions, SessionStore } from './types.js';
 
 export interface SqliteSessionStoreOptions {
   /** Database file path. Use `':memory:'` only for single-connection tests
@@ -157,6 +157,12 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
   const readStmt = db.prepare(
     'SELECT seq, ts, kind, payload FROM events WHERE session_id = ? AND seq >= ? ORDER BY seq ASC',
   );
+  // The kinds travel as one JSON array, so any number of them fits one
+  // prepared statement.
+  const readKindsStmt = db.prepare(
+    `SELECT seq, ts, kind, payload FROM events
+     WHERE session_id = ? AND seq >= ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY seq ASC`,
+  );
   // Insert, or take over ONLY an expired row. The WHERE on the DO UPDATE is
   // what makes this atomic: a live lease makes the update a no-op and
   // `changes` comes back 0, with no read-then-write window for a second
@@ -216,9 +222,13 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
       }
     },
 
-    async *read(sessionId: string, fromSeq = 0): AsyncIterable<SessionEvent> {
+    async *read(sessionId: string, fromSeq = 0, readOpts?: SessionReadOptions): AsyncIterable<SessionEvent> {
       validateSessionId(sessionId);
-      const rows = readStmt.all(sessionId, fromSeq) as EventRow[];
+      const rows = (
+        readOpts?.kinds
+          ? readKindsStmt.all(sessionId, fromSeq, JSON.stringify(readOpts.kinds))
+          : readStmt.all(sessionId, fromSeq)
+      ) as EventRow[];
       for (const row of rows) {
         let payload: unknown;
         try {

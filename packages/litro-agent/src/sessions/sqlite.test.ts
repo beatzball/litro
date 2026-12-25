@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { createRequire } from 'node:module';
 import { sqliteSessionStore, type SqliteSessionStore } from './sqlite.js';
-import type { SessionEvent } from './types.js';
+import type { SessionEvent, SessionEventKind } from './types.js';
 
 /** node:sqlite needs Node 22.5+. The repo's engines range still admits
  *  Node 20, so skip rather than hard-fail for a contributor on an older
@@ -270,5 +270,27 @@ d('sqliteSessionStore -- malformed rows', () => {
     const events = await drain(s, 's1');
     expect(events.map((e) => e.seq)).toEqual([2]);
     expect(events[0].payload).toBe('second');
+  });
+});
+
+d('sqliteSessionStore -- read by kind', () => {
+  it('yields only the kinds asked for, in order, and honors fromSeq', async () => {
+    const s = store();
+    await s.append('s1', { ts: 1, kind: 'message', payload: 'a' });
+    await s.append('s1', { ts: 2, kind: 'text-delta', payload: 'x' });
+    await s.append('s1', { ts: 3, kind: 'error', payload: null });
+    await s.append('s1', { ts: 4, kind: 'message', payload: 'b' });
+    await s.append('other', { ts: 5, kind: 'message', payload: 'not this session' });
+
+    const seqs = async (from: number, kinds: SessionEventKind[]) => {
+      const out: number[] = [];
+      for await (const ev of s.read('s1', from, { kinds })) out.push(ev.seq);
+      return out;
+    };
+    expect(await seqs(0, ['message'])).toEqual([1, 4]);
+    expect(await seqs(0, ['error', 'message'])).toEqual([1, 3, 4]);
+    expect(await seqs(2, ['message'])).toEqual([4]);
+    expect(await seqs(0, [])).toEqual([]);
+    expect(await drain(s, 's1')).toHaveLength(4);
   });
 });
