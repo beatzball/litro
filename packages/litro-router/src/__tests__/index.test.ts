@@ -919,6 +919,18 @@ describe('LitroRouter — keepServerPage', () => {
     expect(hooks.requestUpdate).not.toHaveBeenCalled();
   });
 
+  it('settles only after the frame in which FAST writes its changes', async () => {
+    const { tag, page } = serverPage();
+    let atFrame: boolean | undefined;
+    const hooks: Hooks = {
+      onBeforeEnter: () => void requestAnimationFrame(() => (atFrame = outlet.hasAttribute('data-litro-settled'))),
+    };
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([{ path: '/', component: tag, action: define(tag, hooks) }]);
+    await settled();
+    expect(outlet.firstElementChild).toBe(page);
+    expect(atFrame).toBe(false);
+  });
+
   it('is live even when the page\'s own hook throws', async () => {
     const { tag, page } = serverPage();
     const errors: unknown[] = [];

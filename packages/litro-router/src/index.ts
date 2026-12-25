@@ -518,6 +518,9 @@ export class LitroRouter {
         if (!keepServerPage) page.requestUpdate?.();
       }
       await page.updateComplete;
+      // FAST has no `updateComplete`, and writes changed data in the next
+      // frame. Until then a list on the page can be empty.
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     } finally {
       // An error in the page's own hook is reported by the caller's rejected
       // promise. The page is hydrated, so it is live either way.
