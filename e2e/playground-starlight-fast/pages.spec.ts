@@ -67,7 +67,7 @@ test('blog post renders', async ({ page }) => {
 
 test('blog post renders Markdown body content', async ({ page }) => {
   await page.goto('/blog/welcome');
-  await page.waitForSelector('page-blog-slug:not([hidden])');
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
   // Markdown body is rendered via :innerHTML — verify paragraphs exist
   const paragraphs = page.locator('page-blog-slug:not([hidden]) p');
   await expect(paragraphs.first()).toBeVisible();
@@ -76,7 +76,7 @@ test('blog post renders Markdown body content', async ({ page }) => {
 
 test('docs page renders Markdown body content', async ({ page }) => {
   await page.goto('/docs/getting-started');
-  await page.waitForSelector('page-docs-slug:not([hidden])');
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
   const paragraphs = page.locator('page-docs-slug:not([hidden]) p');
   await expect(paragraphs.first()).toBeVisible();
   expect(await paragraphs.count()).toBeGreaterThan(0);
@@ -155,7 +155,7 @@ test('all prerendered routes return 200', async ({ request }) => {
  */
 test('docs index renders a section per sidebar group', async ({ page }) => {
   await page.goto('/docs');
-  await page.waitForSelector('page-docs:not([hidden])');
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
   const groups = page.locator('page-docs:not([hidden]) .doc-group');
   expect(await groups.count()).toBe(2);
   await expect(groups.first().locator('h2')).toContainText('Start Here');
