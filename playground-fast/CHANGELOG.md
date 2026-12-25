@@ -1,5 +1,27 @@
 # playground-fast
 
+## 0.0.30
+
+### Patch Changes
+
+- Updated dependencies [6115f19]
+- Updated dependencies [85785b3]
+- Updated dependencies [58e9a63]
+- Updated dependencies [5d775e2]
+- Updated dependencies [e681dc3]
+- Updated dependencies [9db0ba5]
+- Updated dependencies [4c6fe2a]
+- Updated dependencies [1058272]
+- Updated dependencies [c27b7d5]
+- Updated dependencies [a864eac]
+- Updated dependencies [a87cbe1]
+- Updated dependencies [f3adb18]
+- Updated dependencies [8afc2c1]
+- Updated dependencies [7eb8134]
+- Updated dependencies [d5f4100]
+  - @beatzball/litro@0.19.0
+  - @beatzball/litro-agent@0.8.0
+
 ## 0.0.29
 
 ### Patch Changes

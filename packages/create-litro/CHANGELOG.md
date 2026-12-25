@@ -1,5 +1,14 @@
 # create-litro
 
+## 0.15.8
+
+### Patch Changes
+
+- 2721dd0: Starlight, supernova and 11ty-blog: a post date no longer shows one day early to readers west of UTC.
+- 83224f7: Starlight, supernova and 11ty-blog: pages now send only the post fields they render, not each post's HTML and Markdown source.
+- 16aca75: Starlight and supernova: the server-rendered page is now visible while JavaScript loads. The stylesheet no longer hides every undefined element.
+- c00af82: Starlight and supernova: new apps no longer register eight Shoelace components that the template never used. To use one, import it in the client entry.
+
 ## 0.15.7
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # litro
 
+## 0.19.0
+
+### Minor Changes
+
+- c27b7d5: Keep the server-rendered page on the first load, for Lit, FAST and Elena. Before, the page was rendered a second time in the browser and the first copy was thrown away, with anything the reader had typed in it.
+
+  What to check in your app:
+
+  - `onBeforeEnter()` now runs after the first render on a first load, not before it. On Lit the page renders again after the hook. A FAST or Elena page with its own `onBeforeEnter()` is still replaced, unless it sets `static keepServerPage = true`. An Elena page that gets its data in the browser is still replaced too, because Elena does not render again when `serverData` changes.
+  - A page without `pageData` no longer asks the server for data on the first load. A page whose fetcher failed on the server still does.
+  - Set `static keepServerPage = false` on a page class to get the old behavior.
+
+### Patch Changes
+
+- 6115f19: A streaming Server Action now stops when its client leaves, and its `finally` blocks run. Before, the generator kept running on the server until it ended by itself. It also waits for a slow client now, where one stalled client could make the server hold the whole stream in memory.
+- 9db0ba5: Lit and FAST pages are sent in chunks of about 16 KB, in place of one socket write per template part. The HTML is the same, byte for byte, and streaming still works: everything rendered so far goes out before a render waits on a Promise. In a production test, a 30-story list page served several times more requests per second.
+- 4c6fe2a: A page whose server render fails halfway still loads its client script, so the browser can render it. Before, the response stopped at the error and the page stayed broken. Also, a FAST page that extends `LitroPage` now renders on the server when it has no `pageData` or its fetcher fails. Before, that always failed the render.
+- 1058272: FAST pages no longer leak memory on the server. `@microsoft/fast-element` 2.x kept every server-rendered element in memory, so a long-running server grew by about 20 KB per request on a list page. The adapter now skips the subscriptions that held them. No app code has to change.
+- a864eac: Fix `litro dev` on macOS: it crashed on the first edit after a page load. The Vite dev server now watches files without `fsevents`, which aborts the process when Nitro restarts its dev worker. Apps that use `litroViteDevConfig()` get the fix with the upgrade. Set `CHOKIDAR_USEPOLLING=1` if your files are on a drive that does not report changes.
+- a87cbe1: Draw OG images faster: the handler no longer loads every font on the machine for each image. The images are the same. Only a card with an SVG image that has a `<text>` element still needs the installed fonts, and still loads them.
+- 8afc2c1: Page data that contains the text `<!--<script>` no longer makes the page blank. The HTML shell escaped only `</script` in the JSON it writes into the page. Now it also escapes `<!--` and `<script`, and `getServerData()` returns the same text as before the escape. The old escape also changed `</SCRIPT` in page data to lower case; that is fixed too.
+- 7eb8134: Production pages now preload the scripts they need, with `<link rel="modulepreload">` right before the `app.js` script tag. The browser asks for all of them at once instead of finding them one after another. Existing apps get this with the update and a rebuild.
+- d5f4100: `generateRoutes()` now adds its pages to a static build. Before, the build logged the paths but wrote only the pages that another page linked to. Pages without parameters are now always written too, linked or not.
+
+  A static site can gain pages with this release, including an unlinked draft. To leave a page out, add its path to `prerender.ignore`. A `generateRoutes()` that throws, or that does not return an array of strings, now stops the build and names the page file.
+
+- Updated dependencies [c27b7d5]
+  - @beatzball/litro-router@0.4.0
+
 ## 0.18.2
 
 ### Patch Changes
