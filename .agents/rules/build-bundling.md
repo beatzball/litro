@@ -255,12 +255,23 @@ plugin collects that graph alone, and refuses a multi-entry build in which no
 single entry is named `app.*`: another entry's `lit-element` in the boot chunk
 would read the hydration hook before it is set.
 
+The same trap covers the preload links that the shell writes before the entry
+script (`packages/framework/src/runtime/preloads.ts`). A link under any URL but
+the one the module graph uses downloads the file twice. So the URLs are built
+from the entry URL in use, and the entry itself, which has the `?v=`, gets no
+link: its script tag is on the next line. A link fetches a module and does not
+evaluate it, so BUILD-009 is not affected. Keep the links at the end of the
+body. In `<head>` they delayed the first paint of an app with
+`inlineScripts: false` from 360 to 604 ms on a slow connection, because its
+polyfill file then shares the connection with them.
+
 **Check:** `node scripts/verify-scaffolded-apps.mjs` reports `ENTRY-SHARED` when
 a chunk imports `app.js`, and `ENTRY-UNVERSIONED` when a prerendered page does
 not load `app.js?v=`. The build also warns, and falls back to the bare URL,
 from `packages/framework/src/plugins/app-version.ts`.
 `e2e/playground/client-entry-cache.spec.ts` checks the served headers in
-`pnpm test:e2e:preview`. `packages/create-litro/src/entry-cache.test.ts` fails
+`pnpm test:e2e:preview`, and `e2e/playground/preload.spec.ts` checks that each
+script is requested once. `packages/create-litro/src/entry-cache.test.ts` fails
 when a recipe template brings back the `/_litro/**` rule or the `maxAge`.
 
 ### BUILD-011 — Every framework script in the shell comes from `SHELL_SCRIPTS`

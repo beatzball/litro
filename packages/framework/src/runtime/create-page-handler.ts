@@ -20,6 +20,7 @@ import { defineEventHandler, setResponseHeader, sendStream, getRequestHeader, ge
 import type { EventHandler } from 'h3';
 import { buildShell } from './shell.js';
 import { appEntryUrl } from './app-entry.js';
+import { pagePreloadUrls } from './preloads.js';
 import type { AppScriptUrl } from './app-entry.js';
 import { shellScriptFiles } from './shell-scripts.js';
 import type { ShellScriptFiles } from './shell-scripts.js';
@@ -308,6 +309,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
         head: staticHead + dynamicHead + adapterHeadScripts || undefined,
         serverDataJson,
         appScriptUrl,
+        preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         contentDevPolling: isDev && process.env.LITRO_HAS_CONTENT === 'true',
         skipLinks,
         includeDSDPolyfill: adapter.needsDSDPolyfill,
@@ -377,6 +379,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
         title: routeMeta?.title,
         head: typeof routeMeta?.head === 'string' ? routeMeta.head : undefined,
         appScriptUrl,
+        preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         skipLinks,
         // An Elena page has no declarative shadow roots, so it skips the
         // polyfill here as it does on the SSR path. Unknown adapter: include it.

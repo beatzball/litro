@@ -594,6 +594,27 @@ describe('createPageHandler — client entry URL', () => {
     expect(lastBuildShellOpts()?.appScriptUrl).toBe('/custom/app.js');
     delete g.__litro_app_version__;
   });
+
+  it('preloads the entry chain and this route\'s chunks, but not under litro dev', async () => {
+    const tag = makeRoute().componentTag;
+    g.__litro_preloads__ = {
+      entry: ['assets/boot.js'],
+      pages: { [tag]: ['assets/mine.js'], 'page-other': ['assets/other.js'] },
+    };
+    const savedDev = process.env.LITRO_DEV;
+    try {
+      await callHandler(createPageHandler({ route: makeRoute(), pageModule: {} }));
+      expect(lastBuildShellOpts()?.preloadUrls).toEqual(['/_litro/assets/boot.js', '/_litro/assets/mine.js']);
+
+      process.env.LITRO_DEV = 'true';
+      await callHandler(createPageHandler({ route: makeRoute(), pageModule: {} }));
+      expect(lastBuildShellOpts()?.preloadUrls).toEqual([]);
+    } finally {
+      delete g.__litro_preloads__;
+      if (savedDev === undefined) delete process.env.LITRO_DEV;
+      else process.env.LITRO_DEV = savedDev;
+    }
+  });
 });
 
 describe('shellScriptOptions (inlineScripts)', async () => {

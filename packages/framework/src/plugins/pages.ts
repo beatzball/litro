@@ -37,6 +37,7 @@ import {
   shellScriptFilesIn,
   shellScriptsStatement,
 } from './shell-scripts.js';
+import { clientPreloadsStatement, computeClientPreloads } from './client-preloads.js';
 import { LITRO_APP_VERSION_GLOBAL } from '../runtime/app-entry.js';
 import type { LitroRoute } from '../types/route.js';
 
@@ -396,6 +397,13 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     return shellScriptsStatement(clientDir);
   }
 
+  // Files to preload per page — see plugins/client-preloads.ts. Production
+  // only: `litro dev` has no chunks, Vite serves each module by its own URL.
+  async function preloadsStatement(): Promise<string> {
+    if (nitro.options.dev) return '';
+    return clientPreloadsStatement(await computeClientPreloads(servedClientDir()));
+  }
+
   // ---------------------------------------------------------------------------
   // Core scan function — called both at build time and on dev reload
   // ---------------------------------------------------------------------------
@@ -423,7 +431,8 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     const preamble =
       (adapter.manifestPreamble?.() ?? '') +
       (await appVersionStatement()) +
-      (await shellScriptsFlagStatement());
+      (await shellScriptsFlagStatement()) +
+      (await preloadsStatement());
 
     if (pageFiles.length === 0) {
       nitro.logger.info('[litro] No page files found in pages/.');
