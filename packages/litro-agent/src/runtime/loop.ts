@@ -74,7 +74,8 @@ function buildToolSpecs(tools: Map<string, ToolDefinition>): ToolSpec[] {
 async function replayMessages(store: SessionStore, sessionId: string): Promise<ChatMessage[]> {
   const out: ChatMessage[] = [];
   let turnStart = 0;
-  for await (const ev of store.read(sessionId)) {
+  for await (const ev of store.read(sessionId, 0, { kinds: ['message', 'error'] })) {
+    // A custom store may ignore `kinds` and yield everything.
     if (ev.kind === 'error' && (ev.payload as { code?: ProviderErrorCode } | null)?.code === 'refusal') {
       out.length = turnStart;
       continue;

@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'pathe';
 import { AgentError } from '../errors.js';
-import type { SessionEvent, SessionStore } from './types.js';
+import type { SessionEvent, SessionReadOptions, SessionStore } from './types.js';
 
 export function validateSessionId(id: string): void {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
@@ -20,6 +20,11 @@ export function validateSessionId(id: string): void {
  *  serving other specs out of the same default directory. Without the
  *  override the wipe deletes the other server's live session logs. */
 const DEFAULT_DIR = '.litro/sessions';
+
+/** The start of a line as `append` writes it, up to the event's kind. Lets a
+ *  filtered read pass over a line without parsing it. A line in any other shape
+ *  (edited by hand, written by another tool) does not match, and is parsed. */
+const LINE_KIND = /^\{"seq":\d+,"ts":\d+,"kind":"([a-z-]+)",/;
 
 export function fileSessionStore(opts?: { dir?: string }): SessionStore {
   const dir = resolve(process.cwd(), opts?.dir ?? process.env.LITRO_AGENT_SESSIONS_DIR ?? DEFAULT_DIR);
@@ -168,8 +173,9 @@ export function fileSessionStore(opts?: { dir?: string }): SessionStore {
       }
     },
 
-    async *read(sessionId: string, fromSeq = 0): AsyncIterable<SessionEvent> {
+    async *read(sessionId: string, fromSeq = 0, opts?: SessionReadOptions): AsyncIterable<SessionEvent> {
       validateSessionId(sessionId);
+      const kinds = opts?.kinds && new Set<string>(opts.kinds);
 
       const filePath = `${dir}/${sessionId}.jsonl`;
 
@@ -179,10 +185,14 @@ export function fileSessionStore(opts?: { dir?: string }): SessionStore {
 
         for (const line of lines) {
           if (!line) continue;
+          if (kinds) {
+            const kind = LINE_KIND.exec(line)?.[1];
+            if (kind !== undefined && !kinds.has(kind)) continue;
+          }
 
           try {
             const event = JSON.parse(line) as SessionEvent;
-            if (event.seq >= fromSeq) {
+            if (event.seq >= fromSeq && (!kinds || kinds.has(event.kind))) {
               yield event;
             }
           } catch {

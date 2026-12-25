@@ -469,4 +469,31 @@ describe('runTurn', () => {
     const errEv = emitted.find((e) => e.kind === 'error')!;
     expect((errEv.payload as { message: string }).message).toMatch(/round limit/);
   });
+
+  it('replay asks the store for messages only, and copes with a store that ignores the filter', async () => {
+    const requests: ProviderRequest[] = [];
+    const model = scriptedProvider((req) => {
+      requests.push(req);
+      return [{ type: 'text-delta', text: 'answer' }, { type: 'done' }];
+    });
+    const { deps, store } = makeDeps({ model });
+    const asked: unknown[] = [];
+    deps.store = {
+      append: (id, ev) => store.append(id, ev),
+      read: (id, from, ...rest) => {
+        asked.push(...rest);
+        return store.read(id, from);
+      },
+    };
+
+    await runTurn(deps, 'one');
+    await runTurn(deps, 'two');
+
+    expect(asked).toEqual([{ kinds: ['message', 'error'] }, { kinds: ['message', 'error'] }]);
+    expect(requests[1]!.messages).toEqual([
+      { role: 'user', content: 'one' },
+      { role: 'assistant', content: 'answer' },
+      { role: 'user', content: 'two' },
+    ]);
+  });
 });
