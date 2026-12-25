@@ -39,7 +39,7 @@ async function buildSite(
   config: NitroConfig = ssgPreset(),
 ): Promise<void> {
   const files = Object.keys(pages);
-  files.forEach((file, i) => writeFileSync(join(root, `page${i}.mjs`), pages[file][1]));
+  files.forEach((file, i) => writeFileSync(join(root, `page${i}.ts`), pages[file][1]));
   mkdirSync(join(root, 'server/routes'), { recursive: true });
   writeFileSync(
     join(root, 'server/routes/[...].mjs'),
@@ -63,7 +63,7 @@ async function buildSite(
       'build:before': (nitro: Nitro) => {
         reportPrerenderRoutes(nitro);
         nitro.options.virtual['#test-manifest'] =
-          files.map((_, i) => `import * as _page${i} from ${JSON.stringify(join(root, `page${i}.mjs`))};`).join('\n') +
+          files.map((_, i) => `import * as _page${i} from ${JSON.stringify(join(root, `page${i}.ts`))};`).join('\n') +
           `\nglobalThis.__litro_test_pages__ = [${files.map((_, i) => `_page${i}`)}];` +
           prerenderPagesStatement(nitro, files.map((file) => ({ file, route: route(pages[file][0]) })));
       },
@@ -97,6 +97,31 @@ describe('static build', () => {
     for (const page of ['', 'unlinked', 'blog/a', 'blog/b', 'blog/caf\u00e9, two', 'docs/x/y']) {
       expect(has(page), page || '/').toBe(true);
     }
+  });
+
+  it('has the pages of a class with a decorated `declare` field, as the 11ty-blog recipe writes it', async () => {
+    // jiti could not load such a file, so the build only warned, and a tag page
+    // that no page linked to was missing.
+    await buildSite(
+      {
+        'pages/index.ts': HOME,
+        'pages/tags/[tag].ts': [
+          '/tags/:tag',
+          `const state = () => (_target: object, _key: string) => {};
+           export default class TagPage { @state() declare serverData: { tag: string } | null; }
+           export async function generateRoutes(): Promise<string[]> { return ['/tags/welcome']; }`,
+        ],
+      },
+      {
+        ...ssgPreset(),
+        esbuild: {
+          options: {
+            tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
+          },
+        },
+      },
+    );
+    expect(has('tags/welcome')).toBe(true);
   });
 
   it('has them when prerender.routes lists something else and links are not crawled', async () => {
