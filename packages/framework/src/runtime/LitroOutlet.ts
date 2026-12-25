@@ -42,6 +42,7 @@
 
 import { LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { serverRenderFailed } from './page-data.js';
 // LitroRouter accesses `window` at runtime. We only import the TYPE here
 // (erased at runtime); the value is loaded lazily via a dynamic import inside
 // firstUpdated() so the module is never evaluated in Node.js.
@@ -72,21 +73,29 @@ import type { LitroRouter, Route } from '@beatzball/litro-router';
  * body — so source order inside `app.ts` is not enough to guarantee the
  * sequence. See BUILD-009 for the trigger and the bootstrap-entry fix.
  *
+ * Ask the outlet's class, not `LitElement`. The patched getter spreads the
+ * list of the class it is read from, and `LitElement` itself has none, so the
+ * read throws there exactly when the patch IS installed.
+ *
  * Deliberately a `console.error` and not a throw: a page that hydrated twice
  * still works, and breaking it would turn a performance fault into an outage.
+ *
+ * Returns whether the support is known to be installed. Without it Lit renders
+ * a second copy of the content next to the server's, so the router must not
+ * keep the server's page.
  */
-function assertHydrateSupportInstalled(): void {
+function assertHydrateSupportInstalled(outletClass: { observedAttributes?: unknown }): boolean {
   let observed: unknown;
   try {
-    observed = (LitElement as unknown as { observedAttributes: unknown }).observedAttributes;
+    observed = outletClass.observedAttributes;
   } catch {
     // A non-standard Lit build could throw here. An unreadable list is not
     // evidence of a broken install, so say nothing rather than cry wolf.
-    return;
+    return false;
   }
 
   if (Array.isArray(observed) && observed.includes('defer-hydration')) {
-    return;
+    return true;
   }
 
   console.error(
@@ -99,6 +108,7 @@ function assertHydrateSupportInstalled(): void {
       "support, then `void import('./app-main.js')` — so no static import can " +
       'evaluate ahead of the entry body. See BUILD-009.'
   );
+  return false;
 }
 
 @customElement('litro-outlet')
@@ -163,17 +173,13 @@ export class LitroOutlet extends LitElement {
    * never runs on the server.
    */
   override async firstUpdated() {
-    assertHydrateSupportInstalled();
+    const canHydrate = assertHydrateSupportInstalled(this.constructor as typeof LitroOutlet);
     const { LitroRouter } = await import('@beatzball/litro-router');
-    // Do NOT clear SSR'd children here. The router's _resolve() already does an
-    // atomic clear-then-append when it commits a navigation:
-    //   while (outlet.lastChild) outlet.removeChild(outlet.lastChild);
-    //   outlet.appendChild(el);
-    // Clearing here would blank the page for the duration of the async _resolve()
-    // (dynamic import + onBeforeEnter microtask), causing a visible FOUC on every
-    // initial page load. Leaving the SSR'd content in place means it stays visible
-    // until the router atomically swaps it out — no blank flash.
-    this.router = new LitroRouter(this);
+    // Do NOT clear SSR'd children here. The router keeps the server's page on
+    // a first load, and a page it cannot keep stays visible until the new one
+    // is ready to replace it. Clearing here would blank the page for as long
+    // as the page's module takes to load.
+    this.router = new LitroRouter(this, { keepServerPage: canHydrate && !serverRenderFailed(this) });
     this.router.setRoutes(this._routes);
   }
 }

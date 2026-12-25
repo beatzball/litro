@@ -82,11 +82,21 @@ Paths follow h3/path-to-regexp conventions:
 
 ## API
 
-### `new LitroRouter(outlet: HTMLElement)`
+### `new LitroRouter(outlet: HTMLElement, options?: LitroRouterOptions)`
 
 Creates a router instance that renders matched page components into `outlet`.
 
-The outlet element should be an empty container already in the document. After `setRoutes()` is called the router owns the outlet's children — do not manipulate them directly.
+The outlet element should be a container already in the document: empty, or with the server-rendered page in it. After `setRoutes()` is called the router owns the outlet's children — do not manipulate them directly.
+
+`options.keepServerPage` (default `false`) keeps the server-rendered page on the first load, instead of replacing it with a new element. Turn it on only when your elements can take over their own server-rendered markup. The router replaces the page anyway when:
+
+- the outlet's first element is not the element of the matched route, or is empty
+- the `updateComplete` promise of the page, or of an element in it, rejects. Lit does this when the markup does not match
+- the page has an `onBeforeEnter()` but no `requestUpdate()`, so the router could not show what the hook changed
+
+A page class decides for itself with `static keepServerPage`. `false` always replaces the page. `true` keeps it, and the router does not call `requestUpdate()`: the page shows its own changes.
+
+The router sets `data-litro-settled` on the outlet when the first page is live.
 
 ### `router.setRoutes(routes: Route[])`
 
@@ -144,7 +154,7 @@ h3ToURLPattern('/blog/:slug') // → '/blog/:slug' (unchanged)
 
 ## Page lifecycle hook
 
-If the element that the router mounts has an `onBeforeEnter` method, the router calls it with the current `LitroLocation` **before** appending the element to the outlet. This is the correct place to fetch data for the new route.
+If the element that the router mounts has an `onBeforeEnter` method, the router calls it with the current `LitroLocation` **before** appending the element to the outlet. A server-rendered page that the router keeps is in the outlet already; its hook runs after the first render, and `requestUpdate()` follows. This is the correct place to fetch data for the new route.
 
 ```typescript
 import { LitElement, html } from 'lit';

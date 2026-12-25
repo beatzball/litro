@@ -88,7 +88,7 @@ Routes are matched in the order they're registered — there is no automatic sor
 
 ## `onBeforeEnter`
 
-When LitroRouter navigates to a route, it creates a new instance of the component, calls `onBeforeEnter()` if it exists, then appends the element to the outlet. This lets you access route params before the first render.
+When LitroRouter navigates to a route, it creates a new instance of the component, calls `onBeforeEnter()` if it exists, then appends the element to the outlet. This lets you access route params before the first render. (On the first load the server has rendered the page already, so there the hook runs after the first render, and the page renders again.)
 
 ```ts
 import { html } from 'lit';

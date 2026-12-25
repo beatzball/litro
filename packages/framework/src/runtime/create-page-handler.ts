@@ -241,6 +241,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       let dynamicHead = '';
       let dynamicTitle: string | undefined;
       let dynamicBodyScript = '';
+      let serverDataFailed = false;
       const pageDataExport = mod.pageData as PageDataFetcher<unknown> | undefined;
       if (pageDataExport?.__litroPageData === true) {
         try {
@@ -270,7 +271,8 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
           serverDataJson = JSON.stringify(clientData);
         } catch (dataErr) {
           // Data fetch failure is non-fatal: log a warning and render without
-          // data. The client will call fetchData() as a fallback on navigation.
+          // data. The shell says so, and the client calls fetchData() on load.
+          serverDataFailed = true;
           console.warn(
             '[litro] pageData.fetcher failed for',
             route.componentTag,
@@ -313,6 +315,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
         title: dynamicTitle ?? routeMeta?.title,
         head: staticHead + dynamicHead + adapterHeadScripts || undefined,
         serverDataJson,
+        serverDataFailed,
         appScriptUrl,
         preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         contentDevPolling: isDev && process.env.LITRO_HAS_CONTENT === 'true',
@@ -385,6 +388,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       const fallbackShell = buildShell(route.componentTag, '', {
         title: routeMeta?.title,
         head: typeof routeMeta?.head === 'string' ? routeMeta.head : undefined,
+        serverDataFailed: true,
         appScriptUrl,
         preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         skipLinks,

@@ -200,7 +200,7 @@ Replace `skipNav`/`skipSearch` boolean flags with `skipLinks?: SkipLink[]` array
 
 ## A11y: SPA focus management and screen reader announcements
 
-After each SPA page swap, `LitroRouter` focuses the outlet (`tabindex="-1"`, `preventScroll`) and announces the new page title via an `aria-live="polite"` region. Without this, keyboard users lose focus position and screen reader users hear nothing on SPA navigation.
+After each SPA page swap, `LitroRouter` focuses the outlet (`tabindex="-1"`, `preventScroll`) and announces the new page title via an `aria-live="polite"` region. Without this, keyboard users lose focus position and screen reader users hear nothing on SPA navigation. A server-rendered page that the router keeps on a first load gets neither: the browser has already done both.
 
 ---
 

@@ -76,6 +76,48 @@ export function definePageData<T>(
 }
 
 /**
+ * True for a page element that the router kept from the server's HTML. The
+ * router calls `onBeforeEnter()` on an element it creates before that element
+ * enters the document, so only a kept one is connected at that point.
+ */
+export function isServerPage(page: Node): boolean {
+  return page.isConnected;
+}
+
+/**
+ * Attribute on `<litro-outlet>` that says the page has a `pageData` fetcher
+ * whose data is not in this HTML, because the fetcher or the render failed.
+ * Without it, a page with no data script is a page that needs no data.
+ */
+export const DATA_FAILED_ATTRIBUTE = 'data-litro-data-failed';
+
+/** Attribute on an empty `<template>` that follows a page whose render stopped halfway. */
+export const RENDER_FAILED_ATTRIBUTE = 'data-litro-render-failed';
+
+/**
+ * True when the server's page in this outlet is cut off. The router must not
+ * keep such a page: Lit hydrates what is there and does not report the missing
+ * end as an error, so the rest of the page would never appear.
+ */
+export function serverRenderFailed(outlet: Element): boolean {
+  return outlet.querySelector(`template[${RENDER_FAILED_ATTRIBUTE}]`) !== null;
+}
+
+/** True when the server tried to get this page's data and could not. */
+export function serverDataFailed(): boolean {
+  return document.querySelector(`litro-outlet[${DATA_FAILED_ATTRIBUTE}]`) !== null;
+}
+
+/** True when this HTML carries data for the page that `getServerData()` can read. */
+export function hasServerData(): boolean {
+  try {
+    return JSON.parse(document.getElementById('__litro_data__')?.textContent || 'null') !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads the server-serialized page data on first client load.
  *
  * On a fresh SSR page load the server injects a

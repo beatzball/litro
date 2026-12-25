@@ -188,9 +188,42 @@ interface InternalRoute {
   action: () => Promise<void> | void;
 }
 
+/** A page element, with the optional hooks the router calls. */
+type PageElement = HTMLElement & {
+  onBeforeEnter?: (loc: LitroLocation) => Promise<void> | void;
+  updateComplete?: Promise<boolean>;
+  requestUpdate?: () => void;
+};
+
+export interface LitroRouterOptions {
+  /**
+   * Keep the page that the server rendered into the outlet, on the first load
+   * only, when it is the page for the current route.
+   *
+   * Off by default, because the router cannot tell whether an element can
+   * take over its own server-rendered markup. An outlet that knows its
+   * elements can turns it on, as the three `<litro-outlet>` elements do. A
+   * page class decides for itself with `static keepServerPage`. `true` also
+   * says that whatever its `onBeforeEnter()` changes shows by itself. Without
+   * it, the router calls `requestUpdate()` after that hook, and a page that
+   * has the hook but no `requestUpdate()` is not kept: it has rendered
+   * already, and the router could not show what the hook changed.
+   *
+   * When it is off, or the server page cannot be kept, the first load works
+   * like a navigation: a new element is rendered and swapped in.
+   */
+  keepServerPage?: boolean;
+}
+
 export class LitroRouter {
   private routes: InternalRoute[] = [];
   private outlet: HTMLElement;
+  /**
+   * The element the server rendered into the outlet, until the first page is
+   * settled. Read before any page module is loaded: afterwards an element
+   * that renders itself looks the same as one the server rendered.
+   */
+  private _serverPage: PageElement | null = null;
   /**
    * Monotonically increasing counter. Incremented at the start of every
    * `_resolve()` call. Each invocation captures its own token and checks it
@@ -223,8 +256,12 @@ export class LitroRouter {
   /** Guards against a second scroll listener when setRoutes() runs twice. */
   private _scrollListenerAdded = false;
 
-  constructor(outlet: HTMLElement) {
+  constructor(outlet: HTMLElement, options: LitroRouterOptions = {}) {
     this.outlet = outlet;
+    const first = outlet.firstElementChild as PageElement | null;
+    if (options.keepServerPage && first && (first.shadowRoot || first.childNodes.length > 0)) {
+      this._serverPage = first;
+    }
   }
 
   setRoutes(routes: Route[]): void {
@@ -348,11 +385,14 @@ export class LitroRouter {
         hash: location.hash,
       };
 
+      const serverPage = this._serverPage;
+      if (kind === 'load' && serverPage && this._canKeep(serverPage, route.component)) {
+        if (await this._keep(serverPage, loc, token)) return;
+        if (token !== this._resolveToken) return;
+      }
+
       // Create the element, call lifecycle hook, then mount.
-      const el = document.createElement(route.component) as HTMLElement & {
-        onBeforeEnter?: (loc: LitroLocation) => Promise<void> | void;
-        updateComplete?: Promise<boolean>;
-      };
+      const el = document.createElement(route.component) as PageElement;
 
       if (typeof el.onBeforeEnter === 'function') {
         await el.onBeforeEnter(loc);
@@ -376,9 +416,7 @@ export class LitroRouter {
       el.setAttribute('hidden', '');
       this.outlet.appendChild(el);
 
-      const settle = (el as HTMLElement & { updateComplete?: Promise<boolean> }).updateComplete
-        ?? Promise.resolve(true);
-      await settle;
+      await (el.updateComplete ?? Promise.resolve(true));
 
       // One animation frame — microtasks (including nested Lit component
       // renders triggered by the page's first render) all complete before
@@ -399,16 +437,7 @@ export class LitroRouter {
         child = next;
       }
       el.removeAttribute('hidden');
-
-      // Mark the outlet once the swap has completed. Until this point the
-      // visible content on an initial load is the SSR'd shell, whose event
-      // handlers are not wired (this router swaps in a client-rendered element
-      // rather than hydrating events onto the SSR DOM) — so interactions can
-      // land on a dead element. The attribute is the router's observable
-      // "current page element is live" signal: it lives on the persistent
-      // outlet (not the page element), so consumers — including e2e tests —
-      // can poll for it without racing a one-shot event.
-      this.outlet.setAttribute('data-litro-settled', '');
+      this._markSettled();
 
       // Focus the outlet so keyboard users start at the top of the new page.
       this.outlet.focus({ preventScroll: true });
@@ -445,6 +474,98 @@ export class LitroRouter {
       }
       return;
     }
+  }
+
+  /**
+   * Marks the outlet once the current page element is live: kept from the
+   * server and hydrated, or swapped in. Until then the visible content of a
+   * first load is the server's HTML, whose event handlers are not wired, so a
+   * click can land on nothing. The attribute lives on the persistent outlet
+   * (not the page element), so consumers — including e2e tests — can poll for
+   * it without racing a one-shot event.
+   */
+  private _markSettled(): void {
+    this._serverPage = null;
+    this.outlet.setAttribute('data-litro-settled', '');
+  }
+
+  private _canKeep(page: PageElement, component: string): boolean {
+    if (page.localName !== component || this.outlet.firstElementChild !== page) return false;
+    const { keepServerPage } = page.constructor as { keepServerPage?: boolean };
+    return keepServerPage ?? (!page.onBeforeEnter || !!page.requestUpdate);
+  }
+
+  /**
+   * Makes the server-rendered page the live page. Returns false when it could
+   * not hydrate; the caller then renders a new element, as for a navigation.
+   *
+   * The browser has just loaded this document and read it out, and the reader
+   * may already be typing in it. So there is no focus move, no announcement
+   * and no scroll, except to a hash target the browser cannot reach.
+   */
+  private async _keep(page: PageElement, loc: LitroLocation, token: number): Promise<boolean> {
+    // Read before the page's hook runs: the answer may depend on data that the
+    // hook takes away.
+    const { keepServerPage } = page.constructor as { keepServerPage?: boolean };
+    if (!(await this._hydrated(page))) return false;
+    if (token !== this._resolveToken) return true;
+
+    try {
+      // Still called on a load: a page reads its route parameters here. It
+      // may keep them in a plain field, which does not cause a render.
+      if (page.onBeforeEnter) {
+        await page.onBeforeEnter(loc);
+        if (!keepServerPage) page.requestUpdate?.();
+      }
+      await page.updateComplete;
+      // FAST has no `updateComplete`, and writes changed data in the next
+      // frame. Until then a list on the page can be empty.
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    } finally {
+      // An error in the page's own hook is reported by the caller's rejected
+      // promise. The page is hydrated, so it is live either way.
+      if (token === this._resolveToken) this._markSettled();
+    }
+    if (token === this._resolveToken && loc.hash && !isRestoredLoad()) this._scrollToHash(loc.hash);
+    return true;
+  }
+
+  /**
+   * Waits for the page and every element in it to hydrate, and reports
+   * whether all of them did. Lit throws when the markup is not what the
+   * element renders, and then `updateComplete` rejects. The element is left
+   * without event handlers, so one failed element inside the page is reason
+   * enough to render the page again.
+   */
+  private async _hydrated(page: PageElement): Promise<boolean> {
+    const failed: Array<{ element: Element; error: unknown }> = [];
+    const watch = (root: Element | ShadowRoot): void => {
+      for (const element of root.querySelectorAll('*')) check(element);
+    };
+    const check = (element: Element): void => {
+      const { updateComplete } = element as PageElement;
+      if (typeof updateComplete?.then === 'function') {
+        updateComplete.then(undefined, (error: unknown) => failed.push({ element, error }));
+      }
+      if (element.shadowRoot) watch(element.shadowRoot);
+    };
+    check(page);
+    watch(page);
+
+    await Promise.resolve(page.updateComplete).catch(() => {});
+    // Hydration runs in microtasks, so all of it is done before the next
+    // task. Waiting for each `updateComplete` instead could wait for good: a
+    // component may hold its own back until an image has loaded.
+    await new Promise<void>(resolve => setTimeout(resolve));
+
+    if (failed.length === 0) return true;
+    console.warn(
+      `[litro] <${failed[0]!.element.localName}> could not take over its server-rendered markup, so ` +
+        `<${page.localName}> is rendered again. The element renders something else in the browser than on ` +
+        'the server.',
+      failed[0]!.error,
+    );
+    return false;
   }
 
   /** Saves the reader's own scrolling against the page that is on screen. */

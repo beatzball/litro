@@ -8,15 +8,16 @@ An e2e test that has just loaded a page runs
 `await page.waitForSelector('litro-outlet[data-litro-settled]')` before it
 clicks, types or reads client state.
 
-**Why:** the router swaps in a client element instead of hydrating in place.
-Until the swap, the visible server HTML has no event handlers. Element counts
-and visibility look the same before and after the swap, so waiting on
-`page-x:not([hidden])` or `toHaveCount(1)` is not enough. The test becomes
-flaky.
+**Why:** the visible server HTML has no event handlers until the page has
+hydrated. On a first load the router keeps the server's page element when it
+can, and swaps in a new one when it cannot. Element counts and visibility look
+the same before and after both, so waiting on `page-x:not([hidden])` or
+`toHaveCount(1)` is not enough. The test becomes flaky.
 
-**Check:** the router sets the attribute only after the swap; see
+**Check:** the router sets the attribute only when the page is live; see
 `packages/litro-router/src/__tests__/index.test.ts`. The e2e specs under `e2e/`
-already use the selector.
+already use the selector. To test what happens before that point, hold the app
+script back with `openHeld()` from `e2e/_shared/keep-server-page.ts`.
 
 ### TEST-002 — An e2e spec deletes only its own files
 

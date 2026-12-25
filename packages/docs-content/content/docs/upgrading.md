@@ -18,6 +18,27 @@ pnpm update @beatzball/litro @beatzball/litro-router
 
 Full change lists live in each package's CHANGELOG on npm or in the repository.
 
+## litro 0.19.0
+
+### The first load keeps the server's page (issue 336)
+
+The router used to render the first page a second time and throw the server's copy away, with anything the reader had typed in it. It now keeps the server's element. This is on for every app, and most need no change. Check two things:
+
+- `onBeforeEnter()` runs **after** the first render on a first load. On Lit the page renders again after it, so a route parameter kept in a plain field still shows. A FAST or Elena page with its own `onBeforeEnter()` is replaced, as before. So is an Elena page that gets its data in the browser.
+- `firstUpdated()` and `connectedCallback()` run once for the page, not twice, and `onBeforeEnter()` has not run yet when they do. Code in them that needs a route parameter belongs in `onBeforeEnter()`.
+
+To get the old behavior for one page, set `static keepServerPage = false` on its class. See [The First Load](/docs/core-concepts/client-router#the-first-load).
+
+### A static build writes every page that `generateRoutes()` returns
+
+The build used to log these paths and write only the pages that another page linked to. It now writes all of them, also for a catch-all page such as `[...slug].ts`. It also writes every page file without parameters, linked or not. So your site can gain pages, including a draft that nothing links to.
+
+Compare the files in `dist/static/` before and after the update. To leave a page out, add its path to `prerender.ignore`. See [Static Site Generation](/docs/ssg).
+
+### A failing `generateRoutes()` stops the build
+
+A `generateRoutes()` that throws, or that does not return an array of strings, now stops a static build, and the message names the page file. Before, an error in it was only a warning, and the build finished without those pages. If it reads from a service that can be down, catch the error there and return the paths that you know.
+
 ## litro 0.18.2 / litro-agent 0.7.5
 
 A security release. Update both packages together: this version of `litro-agent` needs `litro` 0.18.2. Then build and deploy again, and delete your old deploys and the files they left on a CDN. The changelog says who was exposed, and which secrets to replace.
@@ -170,7 +191,7 @@ That file swap is the whole migration. Notes:
 
 ### `data-litro-settled` — knowing when the page is interactive
 
-`@beatzball/litro-router` 0.2.0 marks the outlet element with a `data-litro-settled` attribute once the initial SSR-to-client swap completes. Before that moment, the visible content is the server-rendered shell, whose event handlers are not wired yet.
+`@beatzball/litro-router` 0.2.0 marks the outlet element with a `data-litro-settled` attribute once the page on screen is live. Before that moment, the visible content is the server-rendered shell, whose event handlers are not wired yet.
 
 This is additive — nothing existing changes — but it closes a real gap if you run browser tests or defer interactions until the page is live:
 

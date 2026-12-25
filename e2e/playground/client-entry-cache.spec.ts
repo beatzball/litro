@@ -63,7 +63,7 @@ test.describe('client entry caching (production build)', () => {
     page.on('load', () => loads++);
 
     await page.goto('/blog');
-    // TEST-001: until the router has swapped in the client element, the
+    // TEST-001: until the page is live, the
     // server-rendered link is a plain anchor, and a click would be a full
     // document navigation.
     await page.waitForSelector('litro-outlet[data-litro-settled]');

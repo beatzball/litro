@@ -22,11 +22,8 @@ test.describe('agent demo — chat, data/UI separation (FAST playground, /agent)
     page,
   }) => {
     await page.goto('/agent');
-    // Same router double-mount caveat as the Lit playground's spec: the
-    // router's initial resolve mounts a second (hidden) page-agent alongside
-    // the SSR'd one before the atomic swap settles.
     await page.waitForSelector('page-agent:not([hidden])');
-    // Router "swap complete" marker — before it, interactions can land on the
+    // Router "page is live" marker — before it, interactions can land on the
     // dead SSR'd shell. Same convention as the Lit playground's agent spec.
     await page.waitForSelector('litro-outlet[data-litro-settled]');
 
@@ -56,7 +53,7 @@ test.describe('agent demo — chat, data/UI separation (FAST playground, /agent)
   }) => {
     await page.goto('/agent');
     await page.waitForSelector('page-agent:not([hidden])');
-    // Router "swap complete" marker — before it, interactions can land on the
+    // Router "page is live" marker — before it, interactions can land on the
     // dead SSR'd shell. Same convention as the Lit playground's agent spec.
     await page.waitForSelector('litro-outlet[data-litro-settled]');
 

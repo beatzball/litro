@@ -8,6 +8,8 @@
  * as an attribute or as inert content.
  */
 
+import { RENDER_FAILED_ATTRIBUTE } from './page-data.js';
+
 /** Elements whose content is text up to their own end tag. */
 const TEXT_ELEMENTS = new Set(['script', 'style', 'textarea', 'title']);
 
@@ -103,5 +105,7 @@ export async function* recoverRender(
       err,
     );
     yield closeCutMarkup(sent.join(''), componentTag);
+    // Tells the outlet that the page is not whole, so the router replaces it.
+    yield `<template ${RENDER_FAILED_ATTRIBUTE}></template>`;
   }
 }

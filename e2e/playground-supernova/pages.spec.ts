@@ -206,8 +206,7 @@ test('the install command says Copied when the clipboard allows it', async ({
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  // The router swaps in a client element rather than hydrating in place, so
-  // the visible server HTML has no handlers until it settles (TEST-001).
+  // The visible server HTML has no handlers until the page settles (TEST-001).
   await page.waitForSelector('litro-outlet[data-litro-settled]');
 
   const button = page.locator('litro-install-command').first().locator('button');
@@ -243,8 +242,7 @@ test('docs page from the inherited starlight half renders', async ({ page }) => 
 
 test('client navigation from the landing page to the blog works', async ({ page }) => {
   await page.goto('/');
-  // The router swaps in a client element rather than hydrating in place, so
-  // the visible server HTML has no handlers until it settles (TEST-001).
+  // The visible server HTML has no handlers until the page settles (TEST-001).
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.locator('a[href="/blog"]').first().click();
   await page.waitForSelector('page-blog:not([hidden])');

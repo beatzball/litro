@@ -80,7 +80,7 @@ describe('recoverRender', () => {
       throw error;
     }
     expect(await collect(recoverRender(bad(), 'page-x'))).toBe(
-      `<page-x>${SHADOW}<p></template></page-x>`,
+      `<page-x>${SHADOW}<p></template></page-x><template data-litro-render-failed></template>`,
     );
     expect(warn).toHaveBeenCalledWith(expect.any(String), 'page-x', expect.any(String), error);
     warn.mockRestore();
