@@ -12,12 +12,13 @@ import { applyHighlighting } from '@beatzball/litro-docs-ui/src/highlight.js';
 import { starlightHead } from '@beatzball/litro-docs-ui/src/route-meta.js';
 import { buildSeoHead, buildJsonLd } from '@beatzball/litro-docs-ui/src/seo.js';
 import { formatDate, isoDate } from '@beatzball/litro-docs-ui/src/date-utils.js';
+import { toSummary, type PostSummary } from '@beatzball/litro-docs-ui/src/post-summary.js';
 
 // Register components used in render()
 import '@beatzball/litro-docs-ui/src/components/starlight-header.js';
 
 export interface BlogPostData {
-  post: Post;
+  post: PostSummary;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   siteTitle: string;
@@ -61,7 +62,7 @@ export const pageData = definePageData(async (event) => {
   });
 
   return {
-    post,
+    post: toSummary(post),
     body,
     toc,
     siteTitle: siteConfig.title,

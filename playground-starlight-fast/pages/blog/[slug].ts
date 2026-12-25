@@ -11,10 +11,11 @@ import { formatDate, isoDate } from '../../src/date-utils.js';
 
 // Register components — namespace imports prevent Rollup tree-shaking.
 import * as _starlightHeader from '../../src/components/starlight-header.js';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 globalThis.__litro_ce__ = { ...(globalThis as any).__litro_ce__, _starlightHeader };
 
 export interface BlogPostData {
-  post: Post;
+  post: PostSummary;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   siteTitle: string;
@@ -36,7 +37,7 @@ export const pageData = definePageData(async (event) => {
   const body = addHeadingIds(post.body);
 
   return {
-    post,
+    post: toSummary(post),
     body,
     toc,
     siteTitle: siteConfig.title,

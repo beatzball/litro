@@ -14,7 +14,7 @@ import * as _starlightPage from '../../src/components/starlight-page.js';
 globalThis.__litro_ce__ = { ...(globalThis as any).__litro_ce__, _starlightPage };
 
 export interface DocPageData {
-  doc: Post;
+  doc: Pick<Post, 'title'>;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   sidebar: typeof siteConfig.sidebar;
@@ -62,7 +62,7 @@ export const pageData = definePageData(async (event) => {
     : null;
 
   return {
-    doc,
+    doc: { title: doc.title },
     body,
     toc,
     sidebar: siteConfig.sidebar,

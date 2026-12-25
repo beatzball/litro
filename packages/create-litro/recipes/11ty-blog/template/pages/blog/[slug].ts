@@ -6,10 +6,11 @@ import { definePageData } from '@beatzball/litro';
 import { createError } from 'h3';
 import type { Post } from 'litro:content';
 import { getPost, getPosts } from 'litro:content';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 import '../../src/components/litro-footer.js';
 
 export interface PostData {
-  post: Post;
+  post: PostSummary & Pick<Post, 'body'>;
 }
 
 function toDate(d: Date | string): Date { return d instanceof Date ? d : new Date(d as string); }
@@ -20,7 +21,7 @@ export const pageData = definePageData(async (event) => {
   if (!post) {
     throw createError({ statusCode: 404, message: `Post not found: ${slug}` });
   }
-  return { post } satisfies PostData;
+  return { post: { ...toSummary(post), body: post.body } } satisfies PostData;
 });
 
 export async function generateRoutes(): Promise<string[]> {

@@ -2,19 +2,19 @@ import { html } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { previewPosts, isPreview } from '../../server/utils/preview.js';
 import { siteConfig } from '../../server/starlight.config.js';
 import { starlightHead } from '@beatzball/litro-docs-ui/src/route-meta.js';
 import { buildSeoHead } from '@beatzball/litro-docs-ui/src/seo.js';
 import { formatDate, isoDate } from '@beatzball/litro-docs-ui/src/date-utils.js';
+import { toSummary, type PostSummary } from '@beatzball/litro-docs-ui/src/post-summary.js';
 
 // Register components used in render()
 import '@beatzball/litro-docs-ui/src/components/starlight-header.js';
 import '@beatzball/litro-docs-ui/src/components/preview-banner.js';
 
 export interface BlogIndexData {
-  posts: Post[];
+  posts: PostSummary[];
   siteTitle: string;
   nav: typeof siteConfig.nav;
   seoHead: string;
@@ -32,7 +32,7 @@ export const pageData = definePageData(async (event) => {
     type: 'website',
   });
   return {
-    posts,
+    posts: posts.map(toSummary),
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,
     seoHead,
