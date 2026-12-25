@@ -7,7 +7,7 @@
  * matched `/docs/getting-started/`. On a static host the request still
  * answered 200 with every asset, because an SSG build writes
  * `docs/getting-started/index.html` — so the page arrived, the component was
- * never defined, and the recipe's `:not(:defined) { visibility: hidden }` rule
+ * never defined, and the recipe's old `:not(:defined) { visibility: hidden }` rule
  * hid a document that was fully present in the DOM.
  *
  * Every route assertion in the suite used the canonical path, so none of them
@@ -40,8 +40,8 @@ test('a dynamic route renders the same with and without a trailing slash', async
 
   await page.goto(`${CANONICAL}/`);
   await page.waitForSelector('litro-outlet[data-litro-settled]');
-  // Visibility is the assertion that matters: the whole document was in the
-  // DOM before the fix too, hidden by the :not(:defined) rule.
+  // The settled mark above is what matters: the server's HTML was in the DOM
+  // before the fix too, so its text alone proves nothing.
   await expect(page.locator('page-docs-slug:not([hidden])')).toBeVisible();
   await expect(page.locator('page-docs-slug:not([hidden]) h1')).toHaveText(canonical!.trim());
 });
