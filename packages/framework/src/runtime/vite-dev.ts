@@ -59,6 +59,24 @@ export interface LitroViteDevOptions {
 }
 
 /**
+ * Keeps Vite off the native `fsevents` watcher on macOS.
+ *
+ * Vite runs inside Nitro's dev worker thread, and Nitro terminates that worker
+ * on every rebuild. Terminating a thread that has an open `fsevents` watcher
+ * aborts the whole process (SIGABRT), so the first edit after a page load
+ * killed `litro dev`. With both options off, the watcher uses `fs.watch`.
+ *
+ * `usePolling: false` is needed too: on macOS the watcher otherwise replaces
+ * `fsevents` with polling, which cost 20% of a core on a site with 2,600 files.
+ * `CHOKIDAR_USEPOLLING=1` still turns polling on. Other systems have no
+ * `fsevents`, so they get no options here and an app's own `server.watch`
+ * settings still apply.
+ */
+function macosWatchOptions(): { useFsEvents?: false; usePolling?: false } {
+  return process.platform === 'darwin' ? { useFsEvents: false, usePolling: false } : {};
+}
+
+/**
  * Builds the Vite `InlineConfig` for Litro's single-port dev server.
  *
  * @see the module docblock for why `base` is forced to `'/'` in dev (issue #97).
@@ -96,6 +114,7 @@ export function litroViteDevConfig(options: LitroViteDevOptions): InlineConfig {
       // never client source. Neither dir can contain modules Vite serves.
       watch: {
         ignored: ['**/.nitro/**', '**/.litro/**'],
+        ...macosWatchOptions(),
       },
       // Transform the client entry and every page module at server startup.
       // Page modules are lazily (dynamically) imported by the router at

@@ -9,15 +9,7 @@
 import '@beatzball/litro/runtime/LitroOutlet.js';
 import '@beatzball/litro/runtime/LitroLink.js';
 
-// Shoelace components (tree-shaken — only what the docs site uses)
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
-import '@shoelace-style/shoelace/dist/components/badge/badge.js';
-import '@shoelace-style/shoelace/dist/components/copy-button/copy-button.js';
-import '@shoelace-style/shoelace/dist/components/details/details.js';
-import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
-import '@shoelace-style/shoelace/dist/components/tab/tab.js';
-import '@shoelace-style/shoelace/dist/components/tab-panel/tab-panel.js';
+// Shoelace components: one import for each <sl-*> tag the site uses.
 import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
 import { setBasePath } from '@shoelace-style/shoelace/dist/utilities/base-path.js';
 

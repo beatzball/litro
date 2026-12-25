@@ -53,7 +53,7 @@ import { defineAgent } from '@beatzball/litro-agent';
 import { anthropic } from '@beatzball/litro-agent/providers/anthropic';
 
 export default defineAgent({
-  model: anthropic({ model: 'claude-sonnet-5' }),
+  model: anthropic({ model: 'claude-sonnet-5-6' }),
   instructions: './instructions.md',
 });
 ```

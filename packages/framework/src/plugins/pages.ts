@@ -10,8 +10,7 @@
  *      by the catch-all Nitro handler (server/routes/[...].ts)
  *   4. Write `routes.generated.ts` — consumed at build time by the
  *      Litro client bootstrap (app.ts → LitroRouter)
- *   5. Push all non-dynamic routes into `nitro.options.prerender.routes` for
- *      static site generation support
+ *   5. In a static build, tell the prerenderer about every page (see ssg.ts)
  *
  * Virtual module strategy (from R-4 research):
  *   nitro.options.virtual['#litro/page-manifest'] is set to the generated
@@ -24,12 +23,15 @@
  */
 
 import type { Nitro } from 'nitropack';
-import fastGlob from 'fast-glob';
 import { resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
+import { clientFilesWithFetchers } from './client-fetchers.js';
+import { scanPageFiles } from './page-files.js';
 import { resolveAdapter } from '../adapter/resolve.js';
 import sideEffectsPlugin from './side-effects.js';
+import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
+import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
 import {
   appSetsInlineScriptsFalse,
@@ -44,30 +46,6 @@ import type { LitroRoute } from '../types/route.js';
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Scans `pages/` under the given root directory and returns all page files
- * as absolute paths, sorted lexicographically.
- */
-async function scanPageFiles(rootDir: string): Promise<string[]> {
-  const pagesDir = resolve(rootDir, 'pages');
-
-  const files = await fastGlob('**/*.{ts,tsx}', {
-    cwd: pagesDir,
-    absolute: true,
-    followSymbolicLinks: true,
-    onlyFiles: true,
-    ignore: [
-      '**/*.d.ts',     // TypeScript declaration files — never page routes
-      '**/*.test.ts',  // Test files
-      '**/*.spec.ts',  // Spec files
-      '**/-*.ts',      // Dash-prefixed files are disabled routes
-      '**/-*.tsx',
-    ],
-  });
-
-  return files.sort();
-}
 
 /** Absolute path of the on-disk stub file. Relative import specifiers in the
  *  physical stub are computed relative to this location. */
@@ -329,6 +307,11 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // pulls in do not, and SSR prints unexpanded tags. See side-effects.ts.
   sideEffectsPlugin(nitro);
 
+  // Static builds: this hook runs again after Nitro has prerendered the site.
+  reportPrerenderRoutes(nitro);
+  // Never write the server bundle into the public folder — see output-dirs.ts.
+  keepServerPrivate(nitro);
+
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts
   // ---------------------------------------------------------------------------
@@ -466,7 +449,12 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     // 3a. Set the virtual module — used by Rollup in production Nitro builds
     //     (no real directory, so absolute-path imports are required).
     nitro.options.virtual['#litro/page-manifest'] = generateManifestModule(
-      routes, pageFiles, rootDir, 'virtual', preamble, postamble,
+      routes, pageFiles, rootDir, 'virtual', preamble,
+      postamble + prerenderPagesStatement(
+        nitro,
+        // In import order, which is not the order of `routes`.
+        pageFiles.map(f => ({ file: relative(rootDir, f), route: routes.find(r => r.filePath === f)! })),
+      ),
     );
 
     // 3b. Write the physical stub file — used by @rollup/plugin-node-resolve
@@ -490,28 +478,26 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
         `[litro] Could not write dist/client/routes.generated.ts: ${(err as Error).message}`
       );
     }
-
-    // 5. Add all static (non-dynamic, non-catch-all) routes to prerender.routes.
-    //    Dynamic routes require explicit listing via the page's generateRoutes()
-    //    export — that is handled by the SSG plugin.
-    const staticRoutes = routes
-      .filter(r => !r.isDynamic && !r.isCatchAll)
-      .map(r => r.path);
-
-    if (staticRoutes.length > 0) {
-      const existing = nitro.options.prerender?.routes ?? [];
-      // Deduplicate — other plugins (or config) may have already added some routes
-      const merged = Array.from(new Set([...existing, ...staticRoutes]));
-      if (!nitro.options.prerender) {
-        (nitro.options as any).prerender = {};
-      }
-      nitro.options.prerender.routes = merged;
-    }
   }
 
   // Run the scan immediately — this function is called from build:before, so
   // the manifest will be ready before rollup processes the server routes.
   await runScan();
+
+  // Server code in the client build — see plugins/client-fetchers.ts.
+  if (!nitro.options.dev) {
+    const files = await clientFilesWithFetchers(
+      servedClientDir(),
+      resolve(nitro.options.rootDir, 'public'),
+    );
+    if (files.length > 0) {
+      nitro.logger.warn(
+        `[litro] The client build contains definePageData() fetchers, so their source is public: ` +
+          `${files.slice(0, 3).join(', ')}${files.length > 3 ? ', ...' : ''}. Build with \`litro build\`, ` +
+          'or add litroEntryPlugin() from @beatzball/litro/vite to vite.config.ts.',
+      );
+    }
+  }
 
   // Re-scan on dev file changes (Nitro 2.x hook name: 'dev:reload').
   //
