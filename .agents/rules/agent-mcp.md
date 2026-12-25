@@ -216,6 +216,7 @@ out a refused turn, so it has to read `error` events as well as `message` events
 started from the block alone runs on a declined request. A refused turn that
 stays in the history makes the model refuse every later request.
 
-**Check:** `finish` in `packages/litro-agent/src/providers/anthropic.ts`,
-`replayMessages` in `packages/litro-agent/src/runtime/loop.ts`, and
-`packages/litro-agent/src/runtime/loop.anthropic.test.ts`.
+**Check:** `finish` in `packages/litro-agent/src/providers/anthropic.ts` and in
+`packages/litro-agent/src/providers/openai-compatible.ts`, `replayMessages` in
+`packages/litro-agent/src/runtime/loop.ts`, and the tests
+`loop.anthropic.test.ts` and `loop.openai.test.ts` beside it.

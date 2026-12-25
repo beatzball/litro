@@ -238,7 +238,7 @@ const model = openaiCompatible({
 });
 ```
 
-Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking that wire format, hosted or local. `apiKey` falls back to `OPENAI_API_KEY`; an optional `headers` map is merged into the request.
+Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking that wire format, hosted or local. Tools run only after the answer has ended whole; see [When an answer does not finish](#when-an-answer-does-not-finish). `apiKey` falls back to `OPENAI_API_KEY`; an optional `headers` map is merged into the request.
 
 ### anthropic
 
@@ -268,8 +268,8 @@ A turn that ends early puts an `error` event before `turn-end`. When the provide
 
 | `code` | Meaning | What your app can do |
 |---|---|---|
-| `refusal` | The model declined. `category` has the provider's category, if it gave one. | Remove the partial text of this turn from the screen and show `message`. Ask the user to rephrase, or use another model. |
-| `max_tokens` | The answer reached `maxTokens`. | Offer to continue, or raise `maxTokens`. |
+| `refusal` | The model declined, or a content filter stopped the answer (`category: 'content_filter'`). `category` has the provider's category, if it gave one. | Remove the partial text of this turn from the screen and show `message`. Ask the user to rephrase, or use another model. |
+| `max_tokens` | The answer reached the output limit: `maxTokens` for `anthropic`, the server's own limit for `openai-compatible`. | Offer to continue, or raise the limit. |
 | `context_window` | The conversation fills the model's context window. | Start a new session. |
 | `incomplete` | The reply ended before the model finished, for example on a dropped connection. | Offer to try again. |
 | `unexpected_stop` | A stop reason the provider adapter does not handle. | Show `message`. |
@@ -282,9 +282,9 @@ if (ev.kind === 'error') {
 }
 ```
 
-`ProviderErrorCode` is exported from `@beatzball/litro-agent`. The `anthropic` provider sets these codes; an error without a `code`, such as a failed request, carries only `message` and sometimes `status`.
+`ProviderErrorCode` is exported from `@beatzball/litro-agent`. The `anthropic` and `openai-compatible` providers set these codes. `openai-compatible` never sets `context_window`: its servers report a full context as `length`, which is `max_tokens`. An error without a `code`, such as a failed request, carries only `message` and sometimes `status`.
 
-A cut-off answer stays in the conversation, so "go on" works as the next message. A refused turn does not: neither the user's message nor the partial answer is sent to the model again, because Claude keeps refusing while a declined turn is in the history. Both stay in the session log.
+A cut-off answer stays in the conversation, so "go on" works as the next message. A refused turn does not: neither the user's message nor the partial answer is sent to the model again, because a model such as Claude keeps refusing while a declined turn is in the history. Both stay in the session log.
 
 ### scripted
 
