@@ -3,7 +3,7 @@
  *
  * Elena implementation mirroring the Lit/FAST LitroPage contract:
  *
- * - `serverData` — populated from SSR global, client script tag, or fetchData()
+ * - `serverData` — populated by the adapter (SSR), the client script tag, or fetchData()
  * - `loading` — true while fetchData() is running
  * - `onBeforeEnter(location)` — router lifecycle hook
  * - `fetchData(location)` — override for client-side data fetching
@@ -13,9 +13,7 @@
  *
  * SSR data flow:
  *   Elena SSR calls `constructor()` then `render()` — no connectedCallback().
- *   The constructor reads `globalThis.__litro_ssr_page_data__` (set by the
- *   adapter's renderPage() before calling ssr()). This is safe because
- *   Node.js SSR is single-threaded and sequential.
+ *   The adapter's renderPage() sets `serverData` on the instance in between.
  *
  * Client data flow:
  *   connectedCallback() reads from the server-injected <script id="__litro_data__">
@@ -38,15 +36,6 @@ export class LitroPage extends Elena(HTMLElement) implements LitroPageInterface 
 
   serverData: unknown = null;
   loading = false;
-
-  constructor() {
-    super();
-    // SSR path: Elena SSR calls constructor() → render(). No connectedCallback.
-    // Read server data from the global set by the adapter's renderPage().
-    if (typeof (globalThis as any).__litro_ssr_page_data__ !== 'undefined') {
-      this.serverData = (globalThis as any).__litro_ssr_page_data__;
-    }
-  }
 
   override connectedCallback(): void {
     // Read __litro_data__ BEFORE super.connectedCallback() — Elena's

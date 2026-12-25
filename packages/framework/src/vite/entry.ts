@@ -37,6 +37,7 @@
  */
 
 import type { Plugin } from 'vite';
+import { litroServerExportsPlugin } from './server-exports.js';
 
 /** Name of the chunk that holds the entry's static dependencies. */
 export const LITRO_BOOT_CHUNK = 'boot';
@@ -126,11 +127,17 @@ export function withBootGroup<T extends { codeSplitting?: unknown }>(
 export function litroEntryPlugin(): Plugin {
   let staticDeps = new Set<string>();
 
+  const serverExports = litroServerExportsPlugin();
+
   return {
+    // `litro build` adds these hooks to every app. They are here too for an
+    // app that runs `vite build` itself. See server-exports.ts.
+    ...serverExports,
     name: 'litro:entry',
     apply: 'build',
 
-    buildEnd() {
+    buildEnd(error) {
+      (serverExports.buildEnd as (this: unknown, error?: Error) => void).call(this, error);
       staticDeps = collectEntryStaticDeps(this as unknown as ModuleGraphReader);
     },
 
