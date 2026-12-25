@@ -213,6 +213,15 @@ describe('buildJsonLd — output structure', () => {
     expect(() => JSON.parse(json)).not.toThrow();
     expect(JSON.parse(json)).toEqual(data);
   });
+
+  it('a title cannot end the script element or keep it open', () => {
+    const data = { headline: 'What <!-- <SCRIPT> and </script> do' };
+    const json = buildJsonLd(data)
+      .replace('<script type="application/ld+json">', '')
+      .replace(/<\/script>$/, '');
+    expect(json).not.toMatch(/<!--|<\/?script/i);
+    expect(JSON.parse(json)).toEqual(data);
+  });
 });
 
 describe('buildJsonLd — data types', () => {

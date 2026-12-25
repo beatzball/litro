@@ -182,12 +182,13 @@ export function buildShell(
   const title = options?.title ?? 'Litro';
   const extraHead = options?.head ?? '';
   const bodyAttrs = options?.bodyAttrs ? ` ${options.bodyAttrs}` : '';
-  // Escape </script sequences so the HTML parser does not terminate the
-  // <script type="application/json"> element early. This happens when page
-  // data includes rendered HTML (e.g. CHANGELOG entries mentioning </script>
-  // in code spans). JSON parsers treat \/ as /, so the data round-trips
-  // correctly: JSON.parse('<\/script>') === '</script>'.
-  const safeJson = options?.serverDataJson?.replace(/<\/script/gi, '<\\/script') ?? '';
+  // Page data can hold any text, and three sequences change where a script
+  // element ends. `</script` ends it early. After `<!--`, a `<script` makes the
+  // parser skip the next `</script>`, so the element swallows the page (#328).
+  // Writing their `<` as \u003c hides them from the HTML parser, and JSON.parse
+  // gives back the same text. Other `<` stay as they are: escaping them all made
+  // data that holds rendered HTML 43% larger. See NITRO-006.
+  const safeJson = options?.serverDataJson?.replace(/<(?=!--|\/?script)/gi, '\\u003c') ?? '';
   const serverDataScript = options?.serverDataJson
     ? `\n  <script type="application/json" id="__litro_data__">${safeJson}</script>`
     : '';

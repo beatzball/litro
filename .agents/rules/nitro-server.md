@@ -68,15 +68,20 @@ the same id. A change breaks every deployed client that still holds the old ids.
 
 Server-only fields that hold HTML (`seoHead`, `seoTitle`, `bodyScript`) are
 removed before page data is serialized into `__litro_data__`. The shell also
-escapes every `</script` in the JSON.
+writes the `<` of every `<!--`, `<script` and `</script` in the JSON as `\u003c`.
+Do the same in any other code that writes JSON into a script element.
 
 **Why:** the data sits inside `<script type="application/json">`. A `</script>`
 inside it, for example from a JSON-LD block, ends the element early. The rest of
-the JSON shows as page text and `getServerData()` returns null.
+the JSON shows as page text and `getServerData()` returns null. A `<script`
+after a `<!--` does the opposite: the real `</script>` no longer closes the
+element, and the page is blank.
 
 **Check:** the destructuring in `packages/framework/src/runtime/create-page-handler.ts`
 and the `replace` in `packages/framework/src/runtime/shell.ts`. Do not remove
 either. Do not add per-field stripping for other fields; the escape covers them.
+`packages/framework/src/runtime/__tests__/page-data-script.test.ts` runs the
+result through an HTML parser.
 
 ### NITRO-007 — The dev Vite watcher ignores `.nitro` and `.litro`
 
