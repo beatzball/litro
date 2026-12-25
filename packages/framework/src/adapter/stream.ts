@@ -12,6 +12,88 @@
 
 import { Readable } from 'node:stream';
 
+/** Characters gathered before a chunk goes out. One socket write per 16 KB,
+ *  in place of one per template part (often a few characters). */
+const BATCH_CHARS = 16 * 1024;
+
+/**
+ * Joins the many small strings of an SSR render into larger ones.
+ *
+ * Lit and FAST yield one string per template part, and each one became its own
+ * socket write: 1429 of them for a 45 KB page. The joined text is the same,
+ * byte for byte.
+ *
+ * Streaming still works. When the renderer yields a Promise, everything
+ * rendered so far goes out before the wait.
+ *
+ * @param result - A renderer's output: strings, and Promises that resolve to a
+ *   string or to a nested result (`RenderResult` in Lit, plain strings in FAST).
+ */
+export async function* batchRenderResult(
+  result: Iterable<unknown>,
+): AsyncGenerator<string, void, undefined> {
+  let text = '';
+
+  // Hands over the gathered text. A character outside the basic plane is two
+  // UTF-16 units, and each chunk is encoded to UTF-8 on its own, so a chunk
+  // must not end between the two. A first half at the end waits for the rest.
+  function take(): string {
+    const splitsPair = /[\uD800-\uDBFF]$/.test(text);
+    const out = splitsPair ? text.slice(0, -1) : text;
+    text = splitsPair ? text.slice(-1) : '';
+    return out;
+  }
+
+  // Nested results are walked with a stack, not with recursion, so one buffer
+  // serves all levels.
+  const open: Iterator<unknown>[] = [result[Symbol.iterator]()];
+  try {
+    while (open.length > 0) {
+      const next = open[open.length - 1].next();
+      if (next.done) {
+        open.pop();
+        continue;
+      }
+
+      let part = next.value;
+      if (isThenable(part)) {
+        const pending = Promise.resolve(part);
+        // The reader may be slow to come back after the yield below. Without a
+        // handler, a rejection in that time would end the Node process. The
+        // `await` still throws it.
+        pending.catch(() => {});
+        const ready = take();
+        if (ready) yield ready;
+        part = await pending;
+      }
+
+      if (typeof part === 'string') {
+        text += part;
+        if (text.length >= BATCH_CHARS) yield take();
+      } else if (isIterable(part)) {
+        open.push(part[Symbol.iterator]());
+      }
+    }
+  } catch (err) {
+    // Send what was rendered before the error, as an unbatched stream would.
+    if (text) yield text;
+    throw err;
+  } finally {
+    // The reader stopped early, or a part threw: close the renderer's
+    // generators, innermost first.
+    while (open.length > 0) open.pop()!.return?.();
+  }
+  if (text) yield text;
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return typeof (value as PromiseLike<unknown> | null | undefined)?.then === 'function';
+}
+
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return typeof (value as Iterable<unknown> | null | undefined)?.[Symbol.iterator] === 'function';
+}
+
 /**
  * Converts an AsyncIterable<string> into a Node.js Readable stream.
  *

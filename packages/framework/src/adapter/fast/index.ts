@@ -10,6 +10,7 @@
  */
 
 import type { FrameworkAdapter } from '../types.js';
+import { batchRenderResult } from '../stream.js';
 
 /**
  * Render a FAST component to an AsyncIterable<string> of HTML chunks.
@@ -52,11 +53,7 @@ async function* renderFastPage(
     // by tag name, instantiates them, and renders their templates as DSD.
     const result = templateRenderer.render(`<${tag}></${tag}>`);
 
-    for await (const chunk of result) {
-      if (typeof chunk === 'string') {
-        yield chunk;
-      }
-    }
+    yield* batchRenderResult(result);
   } finally {
     // Clean up the global to prevent data leaking between requests.
     delete (globalThis as any).__litro_ssr_page_data__;
