@@ -73,16 +73,12 @@ export class LitroPage extends FASTElement implements LitroPageInterface {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // During SSR the adapter has already bound serverData to this element.
     if (this.serverData === null) {
-      // SSR path: the FAST adapter sets serverData on globalThis because
-      // FAST SSR's string-based rendering has no property binding mechanism
-      // (unlike Lit's .serverData=${value}). Safe because SSR is single-threaded.
-      if (typeof (globalThis as any).__litro_ssr_page_data__ !== 'undefined') {
-        this.serverData = (globalThis as any).__litro_ssr_page_data__;
-        return;
-      }
       // Client path: read from the server-injected script tag (same as Lit).
-      if (typeof document !== 'undefined') {
+      // FAST runs this callback on the server too, where the DOM shim has a
+      // `document` with no getElementById().
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
         const scriptEl = document.getElementById('__litro_data__');
         if (scriptEl) {
           try {

@@ -83,6 +83,11 @@ export interface ShellOptions {
    */
   appScriptUrl?: string;
   /**
+   * URLs of module files to fetch early, as `<link rel="modulepreload">`
+   * right before the app script tag. See runtime/preloads.ts.
+   */
+  preloadUrls?: string[];
+  /**
    * When true, injects a polling script that checks /_litro/_litro-version.json
    * every 2.5s. Written by the Vite content plugin on each Markdown change;
    * served at /_litro/ by the existing publicAssets handler. When v changes the
@@ -177,12 +182,13 @@ export function buildShell(
   const title = options?.title ?? 'Litro';
   const extraHead = options?.head ?? '';
   const bodyAttrs = options?.bodyAttrs ? ` ${options.bodyAttrs}` : '';
-  // Escape </script sequences so the HTML parser does not terminate the
-  // <script type="application/json"> element early. This happens when page
-  // data includes rendered HTML (e.g. CHANGELOG entries mentioning </script>
-  // in code spans). JSON parsers treat \/ as /, so the data round-trips
-  // correctly: JSON.parse('<\/script>') === '</script>'.
-  const safeJson = options?.serverDataJson?.replace(/<\/script/gi, '<\\/script') ?? '';
+  // Page data can hold any text, and three sequences change where a script
+  // element ends. `</script` ends it early. After `<!--`, a `<script` makes the
+  // parser skip the next `</script>`, so the element swallows the page (#328).
+  // Writing their `<` as \u003c hides them from the HTML parser, and JSON.parse
+  // gives back the same text. Other `<` stay as they are: escaping them all made
+  // data that holds rendered HTML 43% larger. See NITRO-006.
+  const safeJson = options?.serverDataJson?.replace(/<(?=!--|\/?script)/gi, '\\u003c') ?? '';
   const serverDataScript = options?.serverDataJson
     ? `\n  <script type="application/json" id="__litro_data__">${safeJson}</script>`
     : '';
@@ -265,6 +271,14 @@ export function buildShell(
   // deferred module bundle executes.
   const bodyScript = options?.bodyScript ?? '';
 
+  // PRELOADS go here and not in <head>. In <head> they compete with the files
+  // that block the first paint: with `inlineScripts: false`, the DSD polyfill
+  // is one. The page's HTML is already parsed at this point, so the first
+  // paint waits for nothing, and all the files are still asked for at once.
+  const preloadLinks = (options?.preloadUrls ?? [])
+    .map(url => `\n  <link rel="modulepreload" href="${url.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`)
+    .join('');
+
   // THE APP BUNDLE is the framework adapter bootstrap plus the page components.
   // `/_litro/` maps to `dist/client/` (the Vite output) through `publicAssets`
   // in `nitro.config.ts`.
@@ -273,7 +287,7 @@ export function buildShell(
   // read the served source. Nothing reads it, and it shipped on every page, so
   // the page component's name now lives only here and in the manifest.
   const foot = `</litro-outlet>
-${bodyScript}
+${bodyScript}${preloadLinks}
   <script type="module" src="${appScriptUrl}"></script>
 </body>
 </html>

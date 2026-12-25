@@ -130,6 +130,26 @@ function parseOgPath(pathname: string): string {
   return pagePath || '/';
 }
 
+/** `<text` as markup, percent-encoded, or escaped inside an attribute. */
+const TEXT_ELEMENT = /(?:<|%3C|&lt;)(?:\w+:)?text\b/i;
+const BASE64_SVG = /data:image\/svg\+xml[^,"']*;base64,([A-Za-z0-9+/=%]+)/gi;
+
+/**
+ * True when resvg has to draw text itself, which takes a system font.
+ *
+ * Satori turns every string of a template into paths, so its output has no
+ * text. The exception is an SVG image inside the template, for example a logo
+ * with a `<text>` element: Satori embeds that file as it is.
+ */
+export function needsSystemFonts(svg: string): boolean {
+  if (TEXT_ELEMENT.test(svg)) return true;
+  for (const [, payload] of svg.matchAll(BASE64_SVG)) {
+    const embedded = Buffer.from(payload.replace(/%3D/gi, '='), 'base64').toString('utf8');
+    if (needsSystemFonts(embedded)) return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Handler factory
 // ---------------------------------------------------------------------------
@@ -231,6 +251,9 @@ export function createOgHandler(config?: OgHandlerConfig): EventHandler {
 
       const resvg = new Resvg(svg, {
         fitTo: { mode: 'width' as const, value: 1200 },
+        // Loading them scans every font on the machine, for each image: about
+        // 60 ms on macOS, against 10 ms for the rest of the work.
+        font: { loadSystemFonts: needsSystemFonts(svg) },
       });
       const png = resvg.render().asPng();
 

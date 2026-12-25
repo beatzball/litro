@@ -133,7 +133,11 @@ describe('anthropic provider', () => {
 
     expect(events).toEqual([
       { type: 'tool-call', id: 'toolu_1', name: 'get-weather', input: { city: 'NYC' } },
-      { type: 'done', usage: { inputTokens: 3, outputTokens: 8 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 3, outputTokens: 8 },
+        providerContent: [{ type: 'tool_use', id: 'toolu_1', name: 'get-weather', input: { city: 'NYC' } }],
+      },
     ]);
   });
 
@@ -160,7 +164,11 @@ describe('anthropic provider', () => {
 
     expect(events).toEqual([
       { type: 'tool-call', id: 'toolu_2', name: 'ping', input: {} },
-      { type: 'done', usage: { inputTokens: 1, outputTokens: 1 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 1, outputTokens: 1 },
+        providerContent: [{ type: 'tool_use', id: 'toolu_2', name: 'ping', input: {} }],
+      },
     ]);
   });
 
@@ -275,7 +283,7 @@ describe('anthropic provider', () => {
     });
   });
 
-  it('(g) truncated stream (no message_stop) still yields exactly one terminal done', async () => {
+  it('(g) truncated stream (no stop reason) ends in one `incomplete` error, not a done', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test');
     const { url, close } = await sseServer([
       { event: 'message_start', data: { type: 'message_start', message: { usage: { input_tokens: 4 } } } },
@@ -290,11 +298,11 @@ describe('anthropic provider', () => {
 
     expect(events).toEqual([
       { type: 'text-delta', text: 'partial' },
-      { type: 'done', usage: { inputTokens: 4, outputTokens: undefined } },
+      { type: 'provider-error', code: 'incomplete', message: expect.any(String), usage: { inputTokens: 4 } },
     ]);
   });
 
-  it('(h) truncated stream with an open tool_use accumulator flushes the tool-call before done', async () => {
+  it('(h) truncated stream with an open tool_use block never releases the tool call', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test');
     const { url, close } = await sseServer([
       { event: 'message_start', data: { type: 'message_start', message: { usage: { input_tokens: 4 } } } },
@@ -318,8 +326,7 @@ describe('anthropic provider', () => {
     const events = await collect(provider.stream(baseReq));
 
     expect(events).toEqual([
-      { type: 'tool-call', id: 'toolu_trunc', name: 'get-weather', input: { city: 'NYC' } },
-      { type: 'done', usage: { inputTokens: 4, outputTokens: undefined } },
+      { type: 'provider-error', code: 'incomplete', message: expect.any(String), usage: { inputTokens: 4 } },
     ]);
   });
 
@@ -422,7 +429,15 @@ describe('anthropic provider', () => {
       { type: 'text-delta', text: 'ok' },
       { type: 'tool-call', id: 'toolu_first', name: 'get-weather', input: { city: 'NYC' } },
       { type: 'tool-call', id: 'toolu_second', name: 'get-time', input: { city: 'LA' } },
-      { type: 'done', usage: { inputTokens: 2, outputTokens: 6 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 2, outputTokens: 6 },
+        providerContent: [
+          { type: 'text', text: 'ok' },
+          { type: 'tool_use', id: 'toolu_first', name: 'get-weather', input: { city: 'NYC' } },
+          { type: 'tool_use', id: 'toolu_second', name: 'get-time', input: { city: 'LA' } },
+        ],
+      },
     ]);
   });
 

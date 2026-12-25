@@ -2,13 +2,13 @@ import { html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts, getTags } from 'litro:content';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 import '../../src/components/litro-footer.js';
 
 export interface TagData {
   tag: string;
-  posts: Post[];
+  posts: PostSummary[];
 }
 
 function toDate(d: Date | string): Date { return d instanceof Date ? d : new Date(d as string); }
@@ -16,7 +16,7 @@ function toDate(d: Date | string): Date { return d instanceof Date ? d : new Dat
 export const pageData = definePageData(async (event) => {
   const tag = event.context.params?.tag ?? '';
   const posts = await getPosts({ tag });
-  return { tag, posts } satisfies TagData;
+  return { tag, posts: posts.map(toSummary) } satisfies TagData;
 });
 
 export async function generateRoutes(): Promise<string[]> {
@@ -43,7 +43,7 @@ export class TagPage extends LitroPage {
           ${posts.map(post => html`
             <li>
               <a href="${post.url}">${post.title}</a>
-              <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString()}</time>
+              <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}</time>
             </li>
           `)}
         </ul>
