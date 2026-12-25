@@ -251,7 +251,7 @@ describe('anthropic provider', () => {
     expect(body.model).toBe('claude-opus-4-8');
     expect(body.max_tokens).toBe(2048);
     expect(body.stream).toBe(true);
-    expect(body.system).toBe('You are terse.');
+    expect(body.system).toEqual([{ type: 'text', text: 'You are terse.', cache_control: { type: 'ephemeral' } }]);
     expect(body.tools).toEqual([
       { name: 'get-weather', description: 'Get weather', input_schema: { type: 'object', properties: { city: { type: 'string' } } } },
     ]);
@@ -424,5 +424,75 @@ describe('anthropic provider', () => {
       { type: 'tool-call', id: 'toolu_second', name: 'get-time', input: { city: 'LA' } },
       { type: 'done', usage: { inputTokens: 2, outputTokens: 6 } },
     ]);
+  });
+
+  describe('prompt caching', () => {
+    const answer = (usage: Record<string, unknown>) => [
+      { event: 'message_start', data: { type: 'message_start', message: { usage } } },
+      { event: 'message_delta', data: { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } } },
+      { event: 'message_stop', data: { type: 'message_stop' } },
+    ];
+    async function call(req: ProviderRequest, usage: Record<string, unknown>, opts: { cache?: boolean } = {}) {
+      const capture: { body?: string } = {};
+      const { url, close } = await sseServer(answer(usage), 200, capture);
+      cleanup = close;
+      const events = await collect(anthropic({ model: 'm', apiKey: 'k', baseURL: url, ...opts }).stream(req));
+      return { body: JSON.parse(capture.body!), raw: capture.body!, done: events.at(-1) };
+    }
+    const breakpoints = (raw: string) => raw.split('"cache_control"').length - 1;
+
+    it('marks the system prompt and the end of the request, however long the conversation is', async () => {
+      const messages = Array.from({ length: 60 }, (_, i) => ({
+        role: i % 2 ? ('assistant' as const) : ('user' as const),
+        content: `message ${i}`,
+      }));
+      const tools = Array.from({ length: 10 }, (_, i) => ({ name: `t${i}`, description: 'd', parameters: {} }));
+      const { body, raw } = await call({ system: 'sys', messages, tools }, { input_tokens: 1 });
+
+      expect(body.cache_control).toEqual({ type: 'ephemeral' });
+      expect(body.system).toEqual([{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }]);
+      expect(breakpoints(raw)).toBe(2); // the API allows 4
+    });
+
+    it('does not mark an empty system prompt', async () => {
+      const { body, raw } = await call({ ...baseReq, system: '' }, { input_tokens: 1 });
+      expect(body.system).toBe('');
+      expect(breakpoints(raw)).toBe(1);
+    });
+
+    it('cache: false sends no cache_control at all', async () => {
+      const { body, raw } = await call(baseReq, { input_tokens: 1 }, { cache: false });
+      expect(body.system).toBe('sys');
+      expect(breakpoints(raw)).toBe(0);
+    });
+
+    it('a later call starts with the bytes of the call before it, so the cached prefix still matches', async () => {
+      const first = await call(baseReq, { input_tokens: 1 });
+      const second = await call(
+        {
+          ...baseReq,
+          messages: [
+            ...baseReq.messages,
+            { role: 'assistant', content: '', toolCalls: [{ id: 't1', name: 'x', input: { a: 1 } }] },
+            { role: 'tool', toolCallId: 't1', content: 'result' },
+          ],
+        },
+        { input_tokens: 1 },
+      );
+      expect(second.body.system).toEqual(first.body.system);
+      expect(second.body.messages.slice(0, first.body.messages.length)).toEqual(first.body.messages);
+    });
+
+    it('inputTokens is the whole prompt, with the cached parts reported beside it', async () => {
+      const { done } = await call(baseReq, {
+        input_tokens: 12,
+        cache_read_input_tokens: 9000,
+        cache_creation_input_tokens: 300,
+      });
+      expect(done).toEqual({
+        type: 'done',
+        usage: { inputTokens: 9312, cacheReadTokens: 9000, cacheWriteTokens: 300, outputTokens: 5 },
+      });
+    });
   });
 });

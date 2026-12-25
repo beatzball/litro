@@ -17,10 +17,21 @@ export interface ToolSpec {
   parameters: Record<string, unknown>;
 }
 
+/** Token counts a provider reported for one call. */
+export interface ProviderUsage {
+  /** Every input token of the call, cached ones included. */
+  inputTokens?: number;
+  outputTokens?: number;
+  /** The part of `inputTokens` that was read from the provider's prompt cache. */
+  cacheReadTokens?: number;
+  /** The part of `inputTokens` that was written to the provider's prompt cache. */
+  cacheWriteTokens?: number;
+}
+
 export type ProviderEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'tool-call'; id: string; name: string; input: unknown }
-  | { type: 'done'; usage?: { inputTokens?: number; outputTokens?: number } }
+  | { type: 'done'; usage?: ProviderUsage }
   | { type: 'provider-error'; message: string; status?: number };
 
 export interface ProviderRequest {

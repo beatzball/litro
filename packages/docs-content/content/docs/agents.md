@@ -250,10 +250,15 @@ const model = anthropic({
   // apiKey?:   falls back to process.env.ANTHROPIC_API_KEY (throws if neither is set)
   // baseURL?:  defaults to https://api.anthropic.com
   // maxTokens?: defaults to 4096
+  // cache?:     prompt caching; defaults to true
 });
 ```
 
 Streams over `${baseURL}/v1/messages`. `apiKey` falls back to `ANTHROPIC_API_KEY`; a missing key throws lazily on the first stream.
+
+**Prompt caching is on.** Every call resends the instructions, the tools and the whole conversation, and Claude charges less for the part it has seen in the last few minutes. The provider marks two places: the end of the instructions, which every session of the agent shares, and the end of the conversation. Instructions or tools that change between calls, such as a timestamp in the instructions, stop the cache from matching.
+
+Writing to the cache costs more than plain input. An agent whose sessions are one short call each may never read it back. Set `cache: false` for that agent, or for an endpoint that rejects the `cache_control` field.
 
 ### scripted
 
@@ -343,8 +348,10 @@ Three spans per turn:
 | Span | When | Notable attributes |
 |---|---|---|
 | `invoke_agent <agent>` | once per turn | `gen_ai.agent.name`, `gen_ai.conversation.id` (the session id), `litro.agent.turn.rounds`, summed token usage |
-| `chat <model>` | once per provider round | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` / `output_tokens`, `litro.agent.round` |
+| `chat <model>` | once per provider round | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` / `output_tokens`, `gen_ai.usage.cache_read.input_tokens` / `cache_creation.input_tokens`, `litro.agent.round` |
 | `execute_tool <tool>` | once per tool call | `gen_ai.tool.name`, `gen_ai.tool.call.id`, `litro.agent.tool.ui` |
+
+`gen_ai.usage.input_tokens` counts every input token, cached ones included. The two `cache_` attributes are parts of it, and appear only when the provider reports cached tokens.
 
 Tool spans are parented to the **turn**, not to the chat round that dispatched them — a tool run is a sibling of the model call, not a child of it.
 

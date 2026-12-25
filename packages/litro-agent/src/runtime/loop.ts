@@ -156,8 +156,10 @@ async function runToolCall(
  *  stay absent — a provider that reports nothing produces no usage
  *  attributes rather than zeros. */
 function addUsage(total: Usage, round: Usage): void {
-  if (round.inputTokens !== undefined) total.inputTokens = (total.inputTokens ?? 0) + round.inputTokens;
-  if (round.outputTokens !== undefined) total.outputTokens = (total.outputTokens ?? 0) + round.outputTokens;
+  for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+    const count = round[key];
+    if (count !== undefined) total[key] = (total[key] ?? 0) + count;
+  }
 }
 
 /** The turn body. Returns the turn's terminal error (for the span), or
@@ -244,8 +246,7 @@ async function runTurnBody(
           // generator finishes right after this, ending the for-await
           // naturally -- `done` needs no control-flow handling.
           if (ev.usage) {
-            roundUsage.inputTokens = ev.usage.inputTokens;
-            roundUsage.outputTokens = ev.usage.outputTokens;
+            Object.assign(roundUsage, ev.usage);
           }
         }
       }

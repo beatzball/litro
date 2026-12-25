@@ -11,7 +11,7 @@
  * here as a candidate consolidation (e.g. `src/providers/sse.ts`) once a
  * third SSE-based adapter shows up.
  */
-import type { ChatMessage, Provider, ProviderEvent, ProviderRequest, ToolSpec } from './types.js';
+import type { ChatMessage, Provider, ProviderEvent, ProviderRequest, ProviderUsage, ToolSpec } from './types.js';
 import { AgentError } from '../errors.js';
 
 /** Options for the anthropic provider factory. */
@@ -22,6 +22,11 @@ export interface AnthropicOptions {
   apiKey?: string;
   baseURL?: string;
   maxTokens?: number;
+  /** Prompt caching. Default true. Turn it off for an endpoint that rejects
+   *  `cache_control`, or for an agent whose sessions are one short call each:
+   *  a cache write costs more than plain input, and only a later read earns
+   *  it back. */
+  cache?: boolean;
 }
 
 interface WireContentBlockStart {
@@ -38,7 +43,10 @@ interface WireDelta {
 }
 
 interface WireUsage {
+  /** Only the input after the last cache breakpoint. */
   input_tokens?: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
   output_tokens?: number;
 }
 
@@ -96,6 +104,39 @@ function toWireMessage(m: ChatMessage): unknown {
     return { role: 'assistant', content };
   }
   return { role: m.role, content: m.content };
+}
+
+const CACHE_CONTROL = { type: 'ephemeral' } as const;
+
+/**
+ * The cache breakpoints: two of the four a request may have.
+ *
+ * - The top-level field marks the last block, and moves forward as the
+ *   conversation grows, so each call reads what the call before it wrote.
+ * - The one on the system prompt covers tools and instructions, which every
+ *   session of an agent shares. It also still matches when a round adds more
+ *   blocks than the API looks back over (20).
+ *
+ * An empty system prompt cannot be marked, and stays a plain string.
+ */
+function cachedPrompt(system: string): Record<string, unknown> {
+  return {
+    cache_control: CACHE_CONTROL,
+    system: system === '' ? system : [{ type: 'text', text: system, cache_control: CACHE_CONTROL }],
+  };
+}
+
+/** The API reports cached input apart from `input_tokens`; the total is the
+ *  sum. The cache counts are left out when there are none to report. */
+function inputUsage(usage: WireUsage | undefined): ProviderUsage {
+  if (usage?.input_tokens === undefined) return {};
+  const read = usage.cache_read_input_tokens ?? 0;
+  const write = usage.cache_creation_input_tokens ?? 0;
+  return {
+    inputTokens: usage.input_tokens + read + write,
+    ...(read > 0 && { cacheReadTokens: read }),
+    ...(write > 0 && { cacheWriteTokens: write }),
+  };
 }
 
 function toWireTool(t: ToolSpec): unknown {
@@ -159,7 +200,7 @@ export function anthropic(opts: AnthropicOptions): Provider {
           model: opts.model,
           max_tokens: maxTokens,
           stream: true,
-          system: req.system,
+          ...(opts.cache === false ? { system: req.system } : cachedPrompt(req.system)),
           messages: toWireMessages(req.messages),
           tools: req.tools.map(toWireTool),
         }),
@@ -180,7 +221,7 @@ export function anthropic(opts: AnthropicOptions): Provider {
         return;
       }
 
-      let inputTokens: number | undefined;
+      let input: ProviderUsage = {};
       let outputTokens: number | undefined;
       // Keyed by the frame's content-block `index`. Anthropic content blocks
       // don't interleave today, but keying defensively (matching the
@@ -223,7 +264,7 @@ export function anthropic(opts: AnthropicOptions): Provider {
 
         switch (eventType) {
           case 'message_start': {
-            inputTokens = frame.message?.usage?.input_tokens;
+            input = inputUsage(frame.message?.usage);
             break;
           }
           case 'content_block_start': {
@@ -261,7 +302,7 @@ export function anthropic(opts: AnthropicOptions): Provider {
           }
           case 'message_stop': {
             const usage =
-              inputTokens !== undefined || outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+              input.inputTokens !== undefined || outputTokens !== undefined ? { ...input, outputTokens } : undefined;
             doneEmitted = true;
             yield usage ? { type: 'done', usage } : { type: 'done' };
             return;
@@ -291,7 +332,7 @@ export function anthropic(opts: AnthropicOptions): Provider {
         }
         toolAccumulators.clear();
         const usage =
-          inputTokens !== undefined || outputTokens !== undefined ? { inputTokens, outputTokens } : undefined;
+          input.inputTokens !== undefined || outputTokens !== undefined ? { ...input, outputTokens } : undefined;
         yield usage ? { type: 'done', usage } : { type: 'done' };
       }
     },
