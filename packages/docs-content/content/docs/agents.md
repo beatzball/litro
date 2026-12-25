@@ -246,14 +246,40 @@ Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking 
 import { anthropic } from '@beatzball/litro-agent/providers/anthropic';
 
 const model = anthropic({
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   // apiKey?:   falls back to process.env.ANTHROPIC_API_KEY (throws if neither is set)
   // baseURL?:  defaults to https://api.anthropic.com
-  // maxTokens?: defaults to 4096
+  // maxTokens?: output limit per model call, thinking included; defaults to 16000
 });
 ```
 
 Streams over `${baseURL}/v1/messages`. `apiKey` falls back to `ANTHROPIC_API_KEY`; a missing key throws lazily on the first stream.
+
+Tools run only after the model's answer has ended with a request to run them, so a refused or cut-off answer never starts one. Claude's thinking blocks go back to the API unchanged for the length of a turn; they are never written to the session log, the stream or a trace.
+
+### When an answer does not finish
+
+A turn that ends early puts an `error` event before `turn-end`. When the provider knows why, the payload has a `code`:
+
+| `code` | Meaning | What your app can do |
+|---|---|---|
+| `refusal` | The model declined. `category` has the provider's category, if it gave one. | Remove the partial text of this turn from the screen and show `message`. Ask the user to rephrase, or use another model. |
+| `max_tokens` | The answer reached `maxTokens`. | Offer to continue, or raise `maxTokens`. |
+| `context_window` | The conversation fills the model's context window. | Start a new session. |
+| `incomplete` | The reply ended before the model finished, for example on a dropped connection. | Offer to try again. |
+| `unexpected_stop` | A stop reason the provider adapter does not handle. | Show `message`. |
+
+```ts
+if (ev.kind === 'error') {
+  const { message, code } = ev.payload as { message: string; code?: ProviderErrorCode };
+  if (code === 'refusal') clearPartialAnswer();
+  showNotice(message);
+}
+```
+
+`ProviderErrorCode` is exported from `@beatzball/litro-agent`. The `anthropic` provider sets these codes; an error without a `code`, such as a failed request, carries only `message` and sometimes `status`.
+
+A cut-off answer stays in the conversation, so "go on" works as the next message. A refused turn does not: neither the user's message nor the partial answer is sent to the model again, because Claude keeps refusing while a declined turn is in the history. Both stay in the session log.
 
 ### scripted
 
@@ -314,12 +340,13 @@ It creates its parent directory if it does not exist, so the path above works on
 What it gives you over the default:
 
 - **Crash-safe sequence numbers.** `seq` is computed as `MAX(seq)+1` inside the same transaction as the insert, so there is no in-memory counter to lose on restart and no way for two writers to mint the same seq.
+- **A sync to disk on every append.** The JSONL store does not do this. Its events survive a crash of the server process, but a power loss or an operating system crash can lose the last ones. With `sqliteSessionStore`, SQLite asks the operating system to write each event to the disk before the append returns. On macOS the drive can still hold that write in its own cache.
 - **A cross-instance turn lease**, renewed on a heartbeat for the life of a turn and released in a `finally`.
 - **A live tail that still works across instances.** A GET reconnecting while the turn runs on a *different* instance cannot reach that instance's in-process broadcast, so it polls the store until the turn ends.
 
 **A lost lease does not abort the turn.** If an instance stalls past the lease TTL and another takes the lease over, the first stops renewing but runs its turn to completion. Aborting mid-turn would break the append-before-wire rule above, which is what makes the persisted log trustworthy in the first place.
 
-One deliberate trade: `node:sqlite`'s `DatabaseSync` is synchronous, so each append briefly blocks the event loop — the same call the JSONL store makes with an fsync per append. An async driver is a later addition.
+One deliberate trade: `node:sqlite`'s `DatabaseSync` is synchronous, so each append, with its sync, briefly blocks the event loop. An async driver is a later addition.
 
 ## Telemetry
 

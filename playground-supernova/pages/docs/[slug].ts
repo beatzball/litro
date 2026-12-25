@@ -15,7 +15,7 @@ import { starlightHead } from '../../src/route-meta.js';
 import '../../src/components/starlight-page.js';
 
 export interface DocPageData {
-  doc: Post;
+  doc: Pick<Post, 'title'>;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   sidebar: typeof siteConfig.sidebar;
@@ -63,7 +63,7 @@ export const pageData = definePageData(async (event) => {
     : null;
 
   return {
-    doc,
+    doc: { title: doc.title },
     body,
     toc,
     sidebar: siteConfig.sidebar,

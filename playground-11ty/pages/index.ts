@@ -2,11 +2,11 @@ import { html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts, getGlobalData } from 'litro:content';
+import { toSummary, type PostSummary } from '../src/post-summary.js';
 
 export interface HomeData {
-  recentPosts: Post[];
+  recentPosts: PostSummary[];
   siteTitle: string;
   siteDescription: string;
 }
@@ -20,7 +20,7 @@ export const pageData = definePageData(async (_event) => {
     getGlobalData(),
   ]);
   return {
-    recentPosts,
+    recentPosts: recentPosts.map(toSummary),
     siteTitle: String(metadata.title ?? 'playground-11ty'),
     siteDescription: String(metadata.description ?? ''),
   } satisfies HomeData;
@@ -44,7 +44,7 @@ export class HomePage extends LitroPage {
             ${recentPosts.map(post => html`
               <li>
                 <a href="${post.url}">${post.title}</a>
-                <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString()}</time>
+                <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}</time>
                 ${post.description ? html`<p>${post.description}</p>` : ''}
               </li>
             `)}

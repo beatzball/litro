@@ -1,7 +1,6 @@
 import { html, css, repeat, when } from '@microsoft/fast-element';
 import { LitroPage } from '@beatzball/litro/adapter/fast/page';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { siteConfig } from '../../../server/starlight.config.js';
 import { starlightHead } from '../../../src/route-meta.js';
@@ -9,11 +8,12 @@ import { formatDate, isoDate } from '../../../src/date-utils.js';
 
 // Register components — namespace imports prevent Rollup tree-shaking.
 import * as _starlightHeader from '../../../src/components/starlight-header.js';
+import { toSummary, type PostSummary } from '../../../src/post-summary.js';
 globalThis.__litro_ce__ = { ...(globalThis as any).__litro_ce__, _starlightHeader };
 
 export interface TagPageData {
   tag: string;
-  posts: Post[];
+  posts: PostSummary[];
   siteTitle: string;
   nav: typeof siteConfig.nav;
 }
@@ -25,7 +25,7 @@ export const pageData = definePageData(async (event) => {
   const posts = all.filter(p => p.url.startsWith('/content/blog/'));
   return {
     tag,
-    posts,
+    posts: posts.map(toSummary),
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,
   } satisfies TagPageData;
@@ -73,7 +73,7 @@ const template = html<TagPage>`
           `)}
           ${when(() => posts.length > 0, html<TagPage>`
             <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:1.5rem;">
-              ${repeat(() => posts, html<Post>`
+              ${repeat(() => posts, html<PostSummary>`
                 <li style="border-bottom:1px solid var(--sl-color-border);padding-bottom:1.5rem;">
                   <a href="${x => '/blog/' + x.url.slice('/content/blog/'.length)}" style="
                     display:block;
@@ -87,7 +87,7 @@ const template = html<TagPage>`
                     datetime="${x => isoDate(x.date)}"
                     style="font-size:var(--sl-text-sm);color:var(--sl-color-gray-4);"
                   >${x => formatDate(x.date)}</time>
-                  ${when(x => !!x.description, html<Post>`
+                  ${when(x => !!x.description, html<PostSummary>`
                     <p style="margin:0.4rem 0 0;color:var(--sl-color-gray-5);">${x => x.description}</p>
                   `)}
                 </li>
