@@ -181,7 +181,7 @@ describe('buildShell — head: serverDataJson', () => {
     // If page data (e.g. rendered CHANGELOG HTML) contains </script, the HTML
     // parser would terminate the <script type="application/json"> element early,
     // corrupting the JSON and causing getServerData() to return null.
-    // The fix: replace </script with <\/script (valid JSON escape, safe in HTML).
+    // The fix: write its `<` as \u003c (valid JSON escape, safe in HTML).
     const json = JSON.stringify({ html: '<code>&lt;/script&gt;</code>', raw: '</script>' });
     const { head } = buildDefault('page-home', { serverDataJson: json });
     // Must not contain the literal </script sequence inside the data element
