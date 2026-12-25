@@ -23,11 +23,13 @@ import { appEntryUrl } from './app-entry.js';
 import type { AppScriptUrl } from './app-entry.js';
 import { shellScriptFiles } from './shell-scripts.js';
 import type { ShellScriptFiles } from './shell-scripts.js';
+import { takePrerenderRoutes } from './prerender-routes.js';
 import type { SkipLink } from './shell.js';
 import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';
 import type { FrameworkAdapter } from '../adapter/types.js';
 import { iterableToReadable } from '../adapter/stream.js';
+import { recoverRender } from './recover-render.js';
 
 export interface PageHandlerOptions {
   route: LitroRoute;
@@ -147,11 +149,12 @@ export function shellScriptOptions(
  *   3. Pipes the SSR stream (head → HTML → foot) to the HTTP response.
  *
  * Error handling:
- *   If SSR throws (e.g., the component accesses window/document at module
- *   eval time, or render() throws mid-stream), the handler logs a warning
- *   and falls back to serving the client-only HTML shell. This ensures the
- *   page is still usable — the framework will render client-side — rather
- *   than serving a 500 error in production.
+ *   If SSR throws before the response starts (e.g., the component accesses
+ *   window/document at module eval time), the handler logs a warning and
+ *   falls back to serving the client-only HTML shell. If render() throws
+ *   mid-stream, the handler closes the markup sent so far and still sends the
+ *   shell's foot. Either way the page is still usable — the framework will
+ *   render client-side — rather than a 500 error in production.
  *
  * @param options - Route descriptor and optional route metadata.
  * @returns An H3 EventHandler.
@@ -203,12 +206,14 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
     setResponseHeader(event, 'vary', 'Accept');
 
     // Hint the OG image route to Nitro's prerenderer so crawlLinks-discovered
-    // pages also get their OG images prerendered.
+    // pages also get their OG images prerendered. In a static build, the first
+    // page also names every other page (see prerender-routes.ts).
     const pagePath = getRequestURL(event).pathname;
     const ogRoute = pagePath === '/'
       ? '/__og/index.png'
       : `/__og${pagePath}.png`;
-    setResponseHeader(event, 'x-nitro-prerender', ogRoute);
+    const pageRoutes = (await takePrerenderRoutes()).map(encodeURIComponent);
+    setResponseHeader(event, 'x-nitro-prerender', [ogRoute, ...pageRoutes].join(','));
 
     // Kept outside the try so the fallback shell can still ask whether the
     // adapter needs the DSD polyfill. Undefined when resolving it threw.
@@ -321,8 +326,10 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       const serverData = serverDataJson ? JSON.parse(serverDataJson) : undefined;
       const ssrIterable = adapter.renderPage(route.componentTag, serverData);
 
-      // Convert the async iterable to a Node.js Readable stream.
-      const ssrReadable = iterableToReadable(ssrIterable);
+      // Convert the async iterable to a Node.js Readable stream. A render that
+      // throws ends its markup and then ends normally, so the foot below always
+      // follows and the client can render the page.
+      const ssrReadable = iterableToReadable(recoverRender(ssrIterable, route.componentTag));
 
       // Use a PassThrough stream to combine head + SSR output + foot into a
       // single Readable that Nitro's sendStream() can consume.
@@ -342,9 +349,9 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       });
 
       ssrReadable.on('error', (err: Error) => {
-        // If the SSR stream errors mid-flight, log it and end the combined
-        // stream. The browser will receive a truncated response, which is
-        // preferable to a hanging connection.
+        // The stream itself failed, not the render (see recoverRender above).
+        // Log it and end the combined stream. The browser will receive a
+        // truncated response, which is preferable to a hanging connection.
         console.warn('[litro] SSR stream error for', route.componentTag, err);
         combined.end();
       });

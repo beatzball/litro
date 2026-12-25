@@ -22,10 +22,10 @@ The first release of the Starlight recipe for Litro. This scaffolds a fully stat
 
 **UI components**
 
-- `<sl-card>` and `<sl-card-grid>` — feature cards for the splash page
-- `<sl-badge>` — inline color-coded chips (note, tip, caution, danger)
-- `<sl-aside>` — callout boxes with icons and colored borders
-- `<sl-tabs>` and `<sl-tab-item>` — tabbed content sections
+- `<litro-card>` and `<litro-card-grid>` — feature cards for the splash page
+- `<litro-badge>` — inline color-coded chips (note, tip, caution, danger)
+- `<litro-aside>` — callout boxes with icons and colored borders
+- `<litro-tabs>` and `<litro-tab-item>` — tabbed content sections
 
 **CSS design system**
 

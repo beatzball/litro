@@ -120,4 +120,5 @@ export default litroContentPlugin;
 
 export { litroActionsPlugin } from './actions.js';
 export { litroEntryPlugin } from './entry.js';
+export { litroServerExportsPlugin } from './server-exports.js';
 export { litroShellScriptsPlugin } from './shell-scripts.js';
