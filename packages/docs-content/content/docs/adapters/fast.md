@@ -79,7 +79,7 @@ The HTML output includes a DSD polyfill inline script, same as the Lit adapter.
 
 ### Server Data Injection
 
-Unlike Lit (which uses property bindings during SSR), FAST SSR passes `serverData` via `globalThis.__litro_ssr_page_data__`. The FAST `LitroPage` base class reads this in `connectedCallback` during SSR. This is safe because Node.js SSR is single-threaded and sequential.
+The adapter binds page data to the page element as a property, `:serverData`, before the element connects. On the server, `this.serverData` is already set when `connectedCallback` runs.
 
 ## Styles
 
@@ -95,25 +95,36 @@ The FAST adapter:
 
 FAST SSR renders component templates as Declarative Shadow DOM, but not all template features produce server-side output:
 
-- **Arrow function bindings** (`${x => x.title}`) — rendered correctly
+- **Arrow function bindings** (`${x => x.title}`) — rendered correctly. A string is always text, on the server and in the browser: see [Text and HTML](#text-and-html).
 - **`repeat()` directives** — rendered correctly
 - **`:innerHTML` property bindings** — **not rendered server-side**. The element is emitted as an empty tag. Content appears after client-side hydration.
 - **Conditional templates** (`${x => x.data ? html\`...\` : html\`...\`}`) — rendered based on state at first evaluation. If `serverData` isn't populated before the template evaluates, the loading/fallback branch renders.
 
 This means FAST SSG output is smaller than Lit for pages with `:innerHTML` bindings (e.g. comment trees, Markdown content), because that content is missing from the static HTML. The content still loads correctly after hydration, but is not available to users or search engines with JavaScript disabled.
 
-**Workaround:** For content that must appear in the static HTML, use template interpolation instead of `:innerHTML`:
+**Workaround:** For content that must appear in the static HTML, put it in a nested template with `html.partial()`:
 
 ```ts
 // Instead of:
-html`<div :innerHTML="${rawHtml}"></div>`
+html`<div :innerHTML="${x => x.body}"></div>`
 
-// Render the HTML into the template directly:
-function renderComments(comments) {
-  return comments.map(c => `<div class="comment">${c.text}</div>`).join('');
-}
-// ... then use a string binding in the parent template
+// Say that this string is HTML:
+html`<div>${x => html`${html.partial(x.body)}`}</div>`
 ```
+
+Do this only with HTML you trust, such as your own rendered Markdown. `html.partial()` does not clean it.
+
+### Text and HTML
+
+A string in a binding is text. If `x.name` is `<b>Ann</b>`, this template shows those exact characters:
+
+```ts
+html`<p>${x => x.name}</p>`
+```
+
+HTML needs a nested `html` template, `html.partial()` or `:innerHTML`.
+
+Inside `<style>` and `<script>`, a `<` in a bound value is written as a CSS or JavaScript escape, so the value cannot close the element. That does not make it safe as code. Put data in a `<script type="application/json">` with `JSON.stringify()`, and never bind a visitor's text into a script that runs.
 
 ### crawlLinks and SSG Prerendering
 
