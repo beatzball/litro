@@ -30,7 +30,8 @@ test('home page renders starlight-header', async ({ page }) => {
 
 test('home page renders feature cards', async ({ page }) => {
   await page.goto('/');
-  await page.waitForSelector('page-home:not([hidden])');
+  // FAST fills the server's page again when it starts, so count after that.
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
   const cards = page.locator('litro-card');
   await expect(cards.first()).toBeVisible();
   expect(await cards.count()).toBe(4);
