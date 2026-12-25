@@ -82,7 +82,9 @@ export class LitroPage extends FASTElement implements LitroPageInterface {
         return;
       }
       // Client path: read from the server-injected script tag (same as Lit).
-      if (typeof document !== 'undefined') {
+      // FAST runs this callback on the server too, where the DOM shim has a
+      // `document` with no getElementById().
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
         const scriptEl = document.getElementById('__litro_data__');
         if (scriptEl) {
           try {
