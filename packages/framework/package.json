@@ -1,6 +1,6 @@
 {
   "name": "@beatzball/litro",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Fullstack web framework for web components — choose Lit, FAST Element, or Elena via an adapter. File-based routing, streaming SSR, SSG, and Nitro deployment adapters. A standards-based Next.js / Nuxt.js alternative.",
   "license": "Apache-2.0",
   "repository": {
@@ -127,6 +127,10 @@
       "types": "./dist/adapter/fast/ssr-subscriptions.d.ts",
       "import": "./dist/adapter/fast/ssr-subscriptions.js"
     },
+    "./adapter/fast/ssr-escape": {
+      "types": "./dist/adapter/fast/ssr-escape.d.ts",
+      "import": "./dist/adapter/fast/ssr-escape.js"
+    },
     "./adapter/fast/page": {
       "types": "./dist/adapter/fast/runtime/LitroPage.d.ts",
       "import": "./dist/adapter/fast/runtime/LitroPage.js"
@@ -209,7 +213,7 @@
     "satori": "^0.33.5",
     "seroval": "^1.6.11",
     "unified": "^11.0.5",
-    "vite": "^8.1.6"
+    "vite": "^8.3.7"
   },
   "devDependencies": {
     "@elenajs/core": "1.0.0",

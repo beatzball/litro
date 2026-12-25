@@ -196,7 +196,7 @@ interface SessionStore {
 }
 ```
 
-Default store: one append-only `.litro/sessions/<id>.jsonl`, monotonic `seq`, fsync per append in v0 (correctness first; batching is a later knob). Session ids are caller-chosen opaque strings validated as `[A-Za-z0-9_-]{1,64}` (they become filenames — path traversal is rejected at the handler).
+Default store: one append-only `.litro/sessions/<id>.jsonl`, monotonic `seq`, one plain append per event. It does not fsync: events survive a process crash, not always a power loss. Session ids are caller-chosen opaque strings validated as `[A-Za-z0-9_-]{1,64}` (they become filenames — path traversal is rejected at the handler).
 
 **Ordering rule (the keystone):** every event is appended to the store *before* it is written to the HTTP stream. The log is the source of truth; the response is a tail of it. Kill-mid-render resume and reconnect-from-seq are consequences, not features.
 

@@ -9,7 +9,10 @@
  * Styles: Shadow DOM with adoptedStyleSheets (same as Lit)
  */
 
+import type { ViewTemplate } from '@microsoft/fast-element';
 import type { FrameworkAdapter } from '../types.js';
+import { batchRenderResult } from '../stream.js';
+import { escapeBoundValues } from './ssr-escape.js';
 
 /**
  * Render a FAST component to an AsyncIterable<string> of HTML chunks.
@@ -18,13 +21,11 @@ import type { FrameworkAdapter } from '../types.js';
  * at module eval time — before any page components are defined. We import it
  * here to reuse the same singleton for every render call.
  *
- * serverData injection:
- *   Lit's adapter uses `.serverData=${value}` (a Lit property binding) to set
- *   data on the element during SSR. FAST SSR's string-based rendering has no
- *   equivalent property binding mechanism. Instead, we set serverData on
- *   globalThis.__litro_ssr_page_data__ before rendering. The FAST LitroPage
- *   base class reads this in connectedCallback during SSR. This is safe
- *   because Node.js SSR is single-threaded and sequential.
+ * serverData is bound to the page element as a property, the way Lit's adapter
+ * does it. It must never travel through module or global state: the renderer
+ * yields the opening `<page-x` before it connects the element, so another
+ * request's render can start in between and would replace a shared value. That
+ * showed one user's data in another user's page (SSR-009).
  */
 async function* renderFastPage(
   tag: string,
@@ -41,26 +42,44 @@ async function* renderFastPage(
     );
   }
 
-  // Make serverData available to the component's connectedCallback during SSR.
-  // Cleared after rendering to prevent leaks between requests.
-  if (serverData != null) {
-    (globalThis as any).__litro_ssr_page_data__ = serverData;
-  }
+  // The preamble does this too. It is repeated here so that no page renders
+  // through a renderer that prints bound values unescaped (SSR-010).
+  escapeBoundValues(templateRenderer, await import('@microsoft/fast-element'));
 
-  try {
-    // FAST SSR accepts plain HTML strings. It finds registered custom elements
-    // by tag name, instantiates them, and renders their templates as DSD.
-    const result = templateRenderer.render(`<${tag}></${tag}>`);
+  // Without data, a plain HTML string is enough: FAST SSR finds registered
+  // custom elements by tag name and renders their templates as DSD.
+  const result = serverData != null
+    ? templateRenderer.render(await pageTemplate(tag), undefined, { serverData })
+    : templateRenderer.render(`<${tag}></${tag}>`);
 
-    for await (const chunk of result) {
-      if (typeof chunk === 'string') {
-        yield chunk;
-      }
-    }
-  } finally {
-    // Clean up the global to prevent data leaking between requests.
-    delete (globalThis as any).__litro_ssr_page_data__;
+  yield* batchRenderResult(result);
+}
+
+/** One compiled `<page-x :serverData="...">` template per page tag. It holds
+ *  no data: the value comes from the source object of each render call. */
+const pageTemplates = new Map<string, ViewTemplate<PageSource>>();
+
+interface PageSource {
+  serverData: unknown;
+}
+
+async function pageTemplate(tag: string): Promise<ViewTemplate<PageSource>> {
+  let template = pageTemplates.get(tag);
+  if (!template) {
+    // Imported here and not at the top of the file: fast-element reads
+    // `document` while it loads, and the DOM shim is only in place once the
+    // manifest preamble has run (SSR-007).
+    const { html } = await import('@microsoft/fast-element');
+    // `html` is a template tag, so a tag name known only at run time needs a
+    // strings array made by hand. FAST accepts one only if it has `raw`.
+    const strings = [`<${tag} :serverData="`, `"></${tag}>`];
+    template = html<PageSource>(
+      Object.assign(strings, { raw: strings }) as TemplateStringsArray,
+      (source) => source.serverData,
+    );
+    pageTemplates.set(tag, template);
   }
+  return template;
 }
 
 export const fastAdapter: FrameworkAdapter = {
@@ -117,6 +136,10 @@ export const fastAdapter: FrameworkAdapter = {
       // Without this, FAST keeps every rendered element in memory.
       `import { skipDefinitionSubscriptions as _skipSubs } from '@beatzball/litro/adapter/fast/ssr-subscriptions';`,
       `_skipSubs();`,
+      // Agent UI renders through the same renderer, without renderFastPage().
+      `import * as _fastElement from '@microsoft/fast-element';`,
+      `import { escapeBoundValues as _escapeBound } from '@beatzball/litro/adapter/fast/ssr-escape';`,
+      `_escapeBound(_ssrResult.templateRenderer, _fastElement);`,
       // 3. <litro-link>: the element has to be in the server registry or FAST
       //    SSR prints a bare tag with no shadow root and no <a href>, which
       //    leaves every link dead with JavaScript off. It is imported after

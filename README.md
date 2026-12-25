@@ -362,7 +362,7 @@ Litro delegates all deployment to Nitro's adapter system. Set `NITRO_PRESET` or 
 | Target                | Preset                            |
 | --------------------- | --------------------------------- |
 | Node.js server        | `node` (default)                  |
-| Cloudflare Workers    | `cloudflare-workers`              |
+| Cloudflare Workers    | `cloudflare_module`               |
 | Cloudflare Pages      | `cloudflare-pages`                |
 | Vercel                | `vercel`                          |
 | Netlify               | `netlify`                         |

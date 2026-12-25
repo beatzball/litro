@@ -173,7 +173,9 @@ export function resolveTelemetry(config?: TelemetryConfig | null): Telemetry {
         [GEN_AI.system]: info.provider,
         [GEN_AI.requestModel]: info.model,
         [LITRO.round]: info.round,
-        [GEN_AI.inputMessages]: content(info.request.messages),
+        // `providerContent` holds the model's reasoning blocks and their
+        // signatures; it never goes to a trace backend, even with capture on.
+        [GEN_AI.inputMessages]: content(info.request.messages.map(({ providerContent: _, ...m }) => m)),
       };
       return tracer.startSpan(`chat ${info.model ?? 'unknown'}`, { attributes: attrs, parent });
     },

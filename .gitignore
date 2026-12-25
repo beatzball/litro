@@ -5,6 +5,8 @@ node_modules/
 dist/
 .output/
 .nitro/
+.netlify/
+.vercel/
 
 # Framework compiled output
 packages/*/dist/
