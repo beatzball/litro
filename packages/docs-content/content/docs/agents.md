@@ -249,11 +249,37 @@ const model = anthropic({
   model: 'claude-sonnet-4-5',
   // apiKey?:   falls back to process.env.ANTHROPIC_API_KEY (throws if neither is set)
   // baseURL?:  defaults to https://api.anthropic.com
-  // maxTokens?: defaults to 4096
+  // maxTokens?: output limit per model call, thinking included; defaults to 16000
 });
 ```
 
 Streams over `${baseURL}/v1/messages`. `apiKey` falls back to `ANTHROPIC_API_KEY`; a missing key throws lazily on the first stream.
+
+Tools run only after the model's answer has ended with a request to run them, so a refused or cut-off answer never starts one. Claude's thinking blocks go back to the API unchanged for the length of a turn; they are never written to the session log, the stream or a trace.
+
+### When an answer does not finish
+
+A turn that ends early puts an `error` event before `turn-end`. When the provider knows why, the payload has a `code`:
+
+| `code` | Meaning | What your app can do |
+|---|---|---|
+| `refusal` | The model declined. `category` has the provider's category, if it gave one. | Remove the partial text of this turn from the screen and show `message`. Ask the user to rephrase, or use another model. |
+| `max_tokens` | The answer reached `maxTokens`. | Offer to continue, or raise `maxTokens`. |
+| `context_window` | The conversation fills the model's context window. | Start a new session. |
+| `incomplete` | The reply ended before the model finished, for example on a dropped connection. | Offer to try again. |
+| `unexpected_stop` | A stop reason the provider adapter does not handle. | Show `message`. |
+
+```ts
+if (ev.kind === 'error') {
+  const { message, code } = ev.payload as { message: string; code?: ProviderErrorCode };
+  if (code === 'refusal') clearPartialAnswer();
+  showNotice(message);
+}
+```
+
+`ProviderErrorCode` is exported from `@beatzball/litro-agent`. The `anthropic` provider sets these codes; an error without a `code`, such as a failed request, carries only `message` and sometimes `status`.
+
+A cut-off answer stays in the conversation, so "go on" works as the next message. A refused turn does not: neither the user's message nor the partial answer is sent to the model again, because Claude keeps refusing while a declined turn is in the history. Both stay in the session log.
 
 ### scripted
 
