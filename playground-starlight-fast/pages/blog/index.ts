@@ -1,7 +1,6 @@
 import { html, css, repeat, when } from '@microsoft/fast-element';
 import { LitroPage } from '@beatzball/litro/adapter/fast/page';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { siteConfig } from '../../server/starlight.config.js';
 import { starlightHead } from '../../src/route-meta.js';
@@ -9,10 +8,11 @@ import { formatDate, isoDate } from '../../src/date-utils.js';
 
 // Register components — namespace imports prevent Rollup tree-shaking.
 import * as _starlightHeader from '../../src/components/starlight-header.js';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 globalThis.__litro_ce__ = { ...(globalThis as any).__litro_ce__, _starlightHeader };
 
 export interface BlogIndexData {
-  posts: Post[];
+  posts: PostSummary[];
   siteTitle: string;
   nav: typeof siteConfig.nav;
 }
@@ -22,7 +22,7 @@ export const pageData = definePageData(async (_event) => {
   // Filter to only blog posts (URL prefix from contentDir='content')
   const posts = all.filter(p => p.url.startsWith('/content/blog/'));
   return {
-    posts,
+    posts: posts.map(toSummary),
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,
   } satisfies BlogIndexData;
@@ -65,7 +65,7 @@ const template = html<BlogIndexPage>`
           `)}
           ${when(() => posts.length > 0, html<BlogIndexPage>`
             <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:2rem;">
-              ${repeat(() => posts, html<Post>`
+              ${repeat(() => posts, html<PostSummary>`
                 <li style="border-bottom:1px solid var(--sl-color-border);padding-bottom:2rem;">
                   <a href="${x => '/blog/' + x.url.slice('/content/blog/'.length)}" style="
                     display:block;
@@ -79,12 +79,12 @@ const template = html<BlogIndexPage>`
                     datetime="${x => isoDate(x.date)}"
                     style="font-size:var(--sl-text-sm);color:var(--sl-color-gray-4);"
                   >${x => formatDate(x.date)}</time>
-                  ${when(x => !!x.description, html<Post>`
+                  ${when(x => !!x.description, html<PostSummary>`
                     <p style="margin:0.5rem 0 0.75rem;color:var(--sl-color-gray-5);line-height:1.6;">
                       ${x => x.description}
                     </p>
                   `)}
-                  ${when(x => x.tags.filter(t => t !== 'posts').length > 0, html<Post>`
+                  ${when(x => x.tags.filter(t => t !== 'posts').length > 0, html<PostSummary>`
                     <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem;">
                       ${repeat(x => x.tags.filter(t => t !== 'posts'), html<string>`
                         <a href="${x => '/blog/tags/' + x}" style="

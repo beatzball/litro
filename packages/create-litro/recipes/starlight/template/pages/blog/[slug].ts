@@ -10,12 +10,13 @@ import { siteConfig } from '../../server/starlight.config.js';
 import { extractHeadings, addHeadingIds } from '../../src/extract-headings.js';
 import { starlightHead } from '../../src/route-meta.js';
 import { formatDate, isoDate } from '../../src/date-utils.js';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 
 // Register components used in render()
 import '../../src/components/starlight-header.js';
 
 export interface BlogPostData {
-  post: Post;
+  post: PostSummary;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   siteTitle: string;
@@ -37,7 +38,7 @@ export const pageData = definePageData(async (event) => {
   const body = addHeadingIds(post.body);
 
   return {
-    post,
+    post: toSummary(post),
     body,
     toc,
     siteTitle: siteConfig.title,

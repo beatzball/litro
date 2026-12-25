@@ -36,7 +36,10 @@ export function buildSeoHead(options: SeoOptions): string {
 }
 
 export function buildJsonLd(data: object): string {
-  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  // A title or description can hold text that ends a script element early or
+  // keeps it open. buildShell() escapes page data the same way (NITRO-006).
+  const json = JSON.stringify(data).replace(/<(?=!--|\/?script)/gi, '\\u003c');
+  return `<script type="application/ld+json">${json}</script>`;
 }
 
 function escapeAttr(str: string): string {

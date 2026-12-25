@@ -2,17 +2,17 @@ import { html } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { siteConfig } from '../../server/starlight.config.js';
 import { starlightHead } from '../../src/route-meta.js';
 import { formatDate, isoDate } from '../../src/date-utils.js';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 
 // Register components used in render()
 import '../../src/components/starlight-header.js';
 
 export interface BlogIndexData {
-  posts: Post[];
+  posts: PostSummary[];
   siteTitle: string;
   nav: typeof siteConfig.nav;
 }
@@ -22,7 +22,7 @@ export const pageData = definePageData(async (_event) => {
   // Filter to only blog posts (URL prefix from contentDir='content')
   const posts = all.filter(p => p.url.startsWith('/content/blog/'));
   return {
-    posts,
+    posts: posts.map(toSummary),
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,
   } satisfies BlogIndexData;

@@ -594,6 +594,27 @@ describe('createPageHandler — client entry URL', () => {
     expect(lastBuildShellOpts()?.appScriptUrl).toBe('/custom/app.js');
     delete g.__litro_app_version__;
   });
+
+  it('preloads the entry chain and this route\'s chunks, but not under litro dev', async () => {
+    const tag = makeRoute().componentTag;
+    g.__litro_preloads__ = {
+      entry: ['assets/boot.js'],
+      pages: { [tag]: ['assets/mine.js'], 'page-other': ['assets/other.js'] },
+    };
+    const savedDev = process.env.LITRO_DEV;
+    try {
+      await callHandler(createPageHandler({ route: makeRoute(), pageModule: {} }));
+      expect(lastBuildShellOpts()?.preloadUrls).toEqual(['/_litro/assets/boot.js', '/_litro/assets/mine.js']);
+
+      process.env.LITRO_DEV = 'true';
+      await callHandler(createPageHandler({ route: makeRoute(), pageModule: {} }));
+      expect(lastBuildShellOpts()?.preloadUrls).toEqual([]);
+    } finally {
+      delete g.__litro_preloads__;
+      if (savedDev === undefined) delete process.env.LITRO_DEV;
+      else process.env.LITRO_DEV = savedDev;
+    }
+  });
 });
 
 describe('shellScriptOptions (inlineScripts)', async () => {
@@ -640,5 +661,33 @@ describe('fallback shell — DSD polyfill', () => {
     const calls = vi.mocked(buildShell).mock.calls;
     expect(calls.length).toBeGreaterThan(0);
     expect(calls[calls.length - 1][2]?.includeDSDPolyfill).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Prerender list (static builds) — see runtime/prerender-routes.ts
+// ---------------------------------------------------------------------------
+
+describe('createPageHandler — x-nitro-prerender header', () => {
+  const store = globalThis as Record<string, unknown>;
+  const lastHeader = () =>
+    vi.mocked(setResponseHeader).mock.calls.filter(([, name]) => name === 'x-nitro-prerender').at(-1)?.[2];
+
+  it('names every page with the first page only', async () => {
+    store.__litro_prerender_pages__ = [
+      { path: '/about', file: 'pages/about.ts' },
+      { path: '/blog/:slug', file: 'pages/blog/[slug].ts', module: { generateRoutes: () => ['/blog/a,b'] } },
+    ];
+    const handler = createPageHandler({ route: makeRoute(), pageModule: {} });
+    await callHandler(handler);
+    expect(lastHeader()).toBe('/__og/index.png,%2Fabout,%2Fblog%2Fa%2Cb');
+    await callHandler(handler);
+    expect(lastHeader()).toBe('/__og/index.png');
+    delete store.__litro_prerender_result__;
+  });
+
+  it('names only the OG image outside a static build', async () => {
+    await callHandler(createPageHandler({ route: makeRoute(), pageModule: {} }));
+    expect(lastHeader()).toBe('/__og/index.png');
   });
 });

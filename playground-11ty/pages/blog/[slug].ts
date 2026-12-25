@@ -6,9 +6,10 @@ import { definePageData } from '@beatzball/litro';
 import { createError } from 'h3';
 import type { Post } from 'litro:content';
 import { getPost, getPosts } from 'litro:content';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 
 export interface PostData {
-  post: Post;
+  post: PostSummary & Pick<Post, 'body'>;
 }
 
 function toDate(d: Date | string): Date { return d instanceof Date ? d : new Date(d as string); }
@@ -19,7 +20,7 @@ export const pageData = definePageData(async (event) => {
   if (!post) {
     throw createError({ statusCode: 404, message: `Post not found: ${slug}` });
   }
-  return { post } satisfies PostData;
+  return { post: { ...toSummary(post), body: post.body } } satisfies PostData;
 });
 
 export async function generateRoutes(): Promise<string[]> {
@@ -47,7 +48,7 @@ export class BlogPostPage extends LitroPage {
       <article>
         <header>
           <h1>${post.title}</h1>
-          <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString()}</time>
+          <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}</time>
           ${post.tags.length > 0 ? html`
             <ul class="tags">
               ${post.tags.map(tag => html`

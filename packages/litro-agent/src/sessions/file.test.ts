@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { fileSessionStore, validateSessionId } from './file.js';
+import type { SessionEventKind } from './types.js';
 
 let dir: string;
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'litro-agent-store-')); });
@@ -113,5 +114,51 @@ describe('validateSessionId', () => {
     for (const bad of ['../etc', 'a/b', '', 'x'.repeat(65), 'a.b']) {
       expect(() => validateSessionId(bad)).toThrow(/session id/i);
     }
+  });
+});
+
+describe('fileSessionStore -- read by kind', () => {
+  it('yields only the kinds asked for, in order, and honors fromSeq', async () => {
+    const store = fileSessionStore({ dir });
+    await store.append('s1', { ts: 1, kind: 'message', payload: 'a' });
+    await store.append('s1', { ts: 2, kind: 'text-delta', payload: { text: '"kind":"message"' } });
+    await store.append('s1', { ts: 3, kind: 'error', payload: null });
+    await store.append('s1', { ts: 4, kind: 'message', payload: 'b' });
+
+    const seqs = async (from: number, kinds: SessionEventKind[]) =>
+      (await collect(store.read('s1', from, { kinds }))).map((e) => e.seq);
+    expect(await seqs(0, ['message'])).toEqual([1, 4]);
+    expect(await seqs(0, ['error', 'message'])).toEqual([1, 3, 4]);
+    expect(await seqs(2, ['message'])).toEqual([4]);
+    expect(await seqs(0, [])).toEqual([]);
+    expect(await collect(store.read('s1'))).toHaveLength(4);
+  });
+
+  it('does not parse the lines it passes over', async () => {
+    const store = fileSessionStore({ dir });
+    for (let i = 0; i < 50; i++) await store.append('s1', { ts: i, kind: 'text-delta', payload: { text: 'x' } });
+    await store.append('s1', { ts: 99, kind: 'message', payload: 'a' });
+
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      await collect(store.read('s1', 0, { kinds: ['message'] }));
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it('still finds events in a log whose lines another tool rewrote, and skips broken ones', async () => {
+    const lines = [
+      '{ "kind": "message", "payload": "spaced", "ts": 1, "seq": 1 }',
+      '{"kind":"text-delta","seq":2,"ts":2,"payload":"reordered"}',
+      '{"seq":3,"ts":1.5,"kind":"message","payload":"fractional ts"}',
+      '{"seq":4,"ts":4,"kind":"message","payl',
+      '{"seq":5,"ts":5,"kind":"message","payload":"last"}',
+    ];
+    await writeFile(join(dir, 's1.jsonl'), lines.join('\n') + '\n');
+
+    const events = await collect(fileSessionStore({ dir }).read('s1', 0, { kinds: ['message'] }));
+    expect(events.map((e) => e.payload)).toEqual(['spaced', 'fractional ts', 'last']);
   });
 });

@@ -32,9 +32,18 @@ export interface SessionLease {
   release(): Promise<void>;
 }
 
+export interface SessionReadOptions {
+  /** Only yield events of these kinds. Text deltas and rendered UI are most of
+   *  a log, so a caller that needs neither should not pay to parse them.
+   *
+   *  A HINT, not a guarantee: a store written before this option existed
+   *  ignores it and yields everything, so the caller still checks `kind`. */
+  kinds?: readonly SessionEventKind[];
+}
+
 export interface SessionStore {
   append(sessionId: string, event: Omit<SessionEvent, 'seq'>): Promise<SessionEvent>;
-  read(sessionId: string, fromSeq?: number): AsyncIterable<SessionEvent>;
+  read(sessionId: string, fromSeq?: number, opts?: SessionReadOptions): AsyncIterable<SessionEvent>;
 
   /**
    * OPTIONAL cross-instance turn lock. A store that implements it upgrades

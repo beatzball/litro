@@ -167,6 +167,28 @@ describe('runTurn telemetry -- token usage', () => {
     expect(turn.attributes[GEN_AI.outputTokens]).toBe(7);
   });
 
+  it('records cached input tokens per round and sums them over the turn', async () => {
+    const tracer = recordingTracer();
+    const model = scriptedProvider((_req, turn) =>
+      turn === 1
+        ? [
+            { type: 'tool-call' as const, id: 'c', name: 'echo', input: { text: 'hi' } },
+            { type: 'done' as const, usage: { inputTokens: 100, cacheWriteTokens: 90 } },
+          ]
+        : [{ type: 'done' as const, usage: { inputTokens: 150, cacheReadTokens: 90, cacheWriteTokens: 50 } }],
+    );
+    const { deps } = makeDeps({ model, tools: { echo: echoTool() }, telemetry: resolveTelemetry({ tracer }) });
+
+    await runTurn(deps, 'go');
+
+    const chats = tracer.byName('chat ');
+    expect(chats[0].attributes['gen_ai.usage.cache_creation.input_tokens']).toBe(90);
+    expect('gen_ai.usage.cache_read.input_tokens' in chats[0].attributes).toBe(false);
+    const turn = turnSpan(tracer.spans);
+    expect(turn.attributes['gen_ai.usage.cache_read.input_tokens']).toBe(90);
+    expect(turn.attributes['gen_ai.usage.cache_creation.input_tokens']).toBe(140);
+  });
+
   it('omits usage attributes when the provider reports none', async () => {
     const tracer = recordingTracer();
     const model = scriptedProvider(() => [{ type: 'done' }]);
