@@ -47,7 +47,7 @@ export class BlogPostPage extends LitroPage {
       <article>
         <header>
           <h1>${post.title}</h1>
-          <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString()}</time>
+          <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}</time>
           ${post.tags.length > 0 ? html`
             <ul class="tags">
               ${post.tags.map(tag => html`

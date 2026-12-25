@@ -36,7 +36,7 @@ export class TagPage extends LitroPage {
           ${posts.map(post => html`
             <li>
               <a href="${post.url}">${post.title}</a>
-              <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString()}</time>
+              <time datetime="${toDate(post.date).toISOString()}">${toDate(post.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}</time>
             </li>
           `)}
         </ul>
