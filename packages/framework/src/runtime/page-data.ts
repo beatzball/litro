@@ -96,6 +96,15 @@ export function serverDataFailed(): boolean {
   return document.querySelector(`litro-outlet[${DATA_FAILED_ATTRIBUTE}]`) !== null;
 }
 
+/** True when this HTML carries data for the page that `getServerData()` can read. */
+export function hasServerData(): boolean {
+  try {
+    return JSON.parse(document.getElementById('__litro_data__')?.textContent || 'null') !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Reads the server-serialized page data on first client load.
  *

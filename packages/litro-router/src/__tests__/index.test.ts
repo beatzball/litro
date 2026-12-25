@@ -664,7 +664,7 @@ describe('LitroRouter — keepServerPage', () => {
     if (customElements.get(tag)) return;
     const c = class extends HTMLElement {};
     Object.defineProperties(c.prototype, Object.getOwnPropertyDescriptors(hooks));
-    Object.assign(c, statics);
+    Object.defineProperties(c, Object.getOwnPropertyDescriptors(statics));
     customElements.define(tag, c);
   };
   const settled = (): Promise<void> =>
@@ -899,6 +899,24 @@ describe('LitroRouter — keepServerPage', () => {
     LitroRouter.go('/');
     await vi.waitFor(() => expect(outlet.firstElementChild!.localName).toBe(tag));
     expect(outlet.firstElementChild).not.toBe(page);
+  });
+
+  it('asks the page only before its hook runs whether to render it again', async () => {
+    const { tag, page } = serverPage();
+    let hasData = true;
+    const hooks: Hooks = { onBeforeEnter: () => void (hasData = false), requestUpdate: vi.fn() };
+    const statics = {
+      get keepServerPage() {
+        return hasData;
+      },
+    };
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, hooks, statics) },
+    ]);
+    await settled();
+    expect(outlet.firstElementChild).toBe(page);
+    expect(hasData).toBe(false);
+    expect(hooks.requestUpdate).not.toHaveBeenCalled();
   });
 
   it('is live even when the page\'s own hook throws', async () => {

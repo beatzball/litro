@@ -57,6 +57,7 @@ The router renders the page again, and swaps it in, when:
 
 - an element in the page renders something else in the browser than on the server. A console warning names the element.
 - the page is a FAST or Elena page with its own `onBeforeEnter()`. The router cannot make such a page render again safely, so a plain field set there would not show.
+- the page is an Elena page that gets its data in the browser: it has its own `fetchData()` and no `pageData`, or its fetcher failed on the server. Elena does not render again when `serverData` changes.
 - the page class says so:
 
 ```ts
@@ -66,7 +67,7 @@ export class ChartPage extends LitroPage {
 }
 ```
 
-A page whose `onBeforeEnter()` sets only reactive fields (`@observable` in FAST, `static props` in Elena) can use `static keepServerPage = true`.
+A page that shows its own changes can use `static keepServerPage = true`. In FAST, the page may then set only `@observable` fields in `onBeforeEnter()`. In Elena, it may set only names from `static props` that are all lowercase: a prop such as `userName` or `serverData` does not make an Elena element render again.
 
 ## Hash Navigation
 

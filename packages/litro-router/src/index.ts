@@ -504,6 +504,9 @@ export class LitroRouter {
    * and no scroll, except to a hash target the browser cannot reach.
    */
   private async _keep(page: PageElement, loc: LitroLocation, token: number): Promise<boolean> {
+    // Read before the page's hook runs: the answer may depend on data that the
+    // hook takes away.
+    const { keepServerPage } = page.constructor as { keepServerPage?: boolean };
     if (!(await this._hydrated(page))) return false;
     if (token !== this._resolveToken) return true;
 
@@ -512,7 +515,6 @@ export class LitroRouter {
       // may keep them in a plain field, which does not cause a render.
       if (page.onBeforeEnter) {
         await page.onBeforeEnter(loc);
-        const { keepServerPage } = page.constructor as { keepServerPage?: boolean };
         if (!keepServerPage) page.requestUpdate?.();
       }
       await page.updateComplete;

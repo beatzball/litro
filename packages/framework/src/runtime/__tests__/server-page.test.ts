@@ -132,6 +132,27 @@ for (const [name, Base] of [
   });
 }
 
+describe('Elena LitroPage.keepServerPage', () => {
+  // Elena does not render again when `serverData` changes, so a kept page
+  // would never show data that arrives later. e2e/playground-elena/
+  // browser-data.spec.ts looks at the screen.
+  const keeps = (options: Parameters<typeof kept>[1]): boolean =>
+    (kept('elena', options).constructor as typeof Elena).keepServerPage;
+  const own = async (): Promise<unknown> => ({ from: 'own' });
+
+  it('is on when the data is in the HTML, or when there is none to get', () => {
+    expect(keeps({ data: { a: 1 } })).toBe(true);
+    expect(keeps({ data: { a: 1 }, own })).toBe(true);
+    expect(keeps({})).toBe(true);
+  });
+
+  it('is off when the page has to get its data in the browser', () => {
+    expect(keeps({ own })).toBe(false);
+    expect(keeps({ failed: true })).toBe(false);
+    expect(keeps({ data: null, own })).toBe(false);
+  });
+});
+
 describe('buildShell serverDataFailed', () => {
   it('marks the outlet only when the data is missing', () => {
     expect(buildShell('page-home', '', { serverDataFailed: true }).head).toContain(

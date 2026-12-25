@@ -9,7 +9,9 @@
  * - `fetchData(location)` — override for client-side data fetching
  *
  * Elena uses `static props` for reactive properties (equivalent to Lit's @state
- * or FAST's @observable). Props declared in this array trigger batched re-renders.
+ * or FAST's @observable). A change after the first render shows only for a prop
+ * whose name is all lowercase, so `loading` does and `serverData` does not: see
+ * `keepServerPage` below.
  *
  * SSR data flow:
  *   Elena SSR calls `constructor()` then `render()` — no connectedCallback().
@@ -23,7 +25,7 @@
  */
 
 import { Elena } from '@elenajs/core';
-import { getServerData, isServerPage, serverDataFailed } from '../../../runtime/page-data.js';
+import { getServerData, hasServerData, isServerPage, serverDataFailed } from '../../../runtime/page-data.js';
 import type { LitroLocation } from '@beatzball/litro-router';
 
 export interface LitroPageInterface {
@@ -43,12 +45,19 @@ export class LitroPage extends Elena(HTMLElement) implements LitroPageInterface 
    * Whether the router keeps this page's server-rendered element on a first
    * load. An Elena page must not simply be told to render again: a second
    * render rewrites the light DOM of the components inside it, and a layout
-   * component loses its content. So a page with its own `onBeforeEnter()` is
-   * replaced instead. Such a page can set `static keepServerPage = true` when
-   * everything it sets is listed in `static props`.
+   * component loses its content. Nor does it render by itself when
+   * `serverData` changes: Elena writes a changed prop to an attribute, HTML
+   * makes that name lowercase, and Elena does not know `serverdata`.
+   *
+   * So a page is replaced instead when something changes after its first
+   * render: it has its own `onBeforeEnter()`, or it has to get its data in
+   * the browser. A page that shows its own changes can set
+   * `static keepServerPage = true`.
    */
   static get keepServerPage(): boolean {
-    return this.prototype.onBeforeEnter === LitroPage.prototype.onBeforeEnter;
+    const page = this.prototype;
+    if (page.onBeforeEnter !== LitroPage.prototype.onBeforeEnter) return false;
+    return hasServerData() || (page.fetchData === LitroPage.prototype.fetchData && !serverDataFailed());
   }
   static set keepServerPage(value: boolean) {
     // Some builds turn a static field into an assignment, which ends up here.
