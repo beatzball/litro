@@ -471,6 +471,21 @@ for await (const chunk of iterable) {
 
 The transport is `application/x-ndjson`: one seroval cross-JSON node per line, revived per chunk on the client, so `Date`, `Map`, `Set`, `BigInt`, typed arrays, and circular references survive each yield. If the handler throws mid-stream the error arrives on the wire as a terminal line and is rethrown from the `for await` loop as a `LitroActionError` — wrap the loop in `try/catch` to surface it. A stream that ends without a terminal done line (a dropped connection) also throws a `LitroActionError`.
 
+The generator runs only as fast as the browser reads. When the browser leaves (it closes the tab, navigates away, or breaks out of the loop), the server calls `return()` on the generator, so put cleanup in a `finally` block:
+
+```ts
+async *handler() {
+  const feed = openFeed();
+  try {
+    for await (const item of feed) yield item;
+  } finally {
+    feed.close();
+  }
+}
+```
+
+JavaScript can stop a generator only at a `yield`. One that waits for something which never settles stays open until it does, so give long waits a timeout.
+
 Streaming works over the RPC path only. Posting a form (`application/x-www-form-urlencoded` / `multipart/form-data`) to a streaming action returns 400 — the PRG model has no place to put a stream.
 
 ## Design guidance

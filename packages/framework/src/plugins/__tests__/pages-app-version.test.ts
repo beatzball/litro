@@ -45,6 +45,7 @@ function fakeNitro(rootDir: string, publicAssets: Array<{ dir: string; baseURL: 
     options: {
       rootDir,
       dev,
+      output: { serverDir: '/out/server', publicDir: '/out/public' },
       publicAssets,
       virtual: {} as Record<string, string>,
       prerender: { routes: [] as string[] },
@@ -126,5 +127,26 @@ describe('pagesPlugin — client entry version', () => {
 
     expect(virtual['#litro/page-manifest']).not.toMatch(VERSION_LINE);
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('pagesPlugin — fetchers in the client build', () => {
+  const FETCHER = 'export const a={__litroPageData:!0,fetcher:async()=>1};';
+
+  it('warns at the server build when a client file holds a fetcher, and not under litro dev', async () => {
+    const root = await makeApp();
+    const client = join(root, 'dist', 'client');
+    await writeClient(client, 'import"./assets/boot.js";', FETCHER);
+    const warnings = async (dev: boolean): Promise<string> => {
+      const { nitro, logger } = fakeNitro(root, [{ dir: client, baseURL: '/_litro' }], dev);
+      await pagesPlugin(nitro);
+      return logger.warn.mock.calls.map(c => String(c[0])).join('\n');
+    };
+
+    expect(await warnings(false)).toMatch(/contains definePageData\(\) fetchers.*assets\/page-x\.js.*litro build/s);
+    expect(await warnings(true)).toBe('');
+
+    await writeClient(client, 'import"./assets/boot.js";', 'export const a=1;');
+    expect(await warnings(false)).not.toMatch(/fetchers/);
   });
 });
