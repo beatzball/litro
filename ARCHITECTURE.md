@@ -224,6 +224,7 @@ packages/framework/src/adapter/
     index.ts          <- FAST Element adapter
     ensure-dom.ts     <- DOM shim for Node.js SSR
     ssr-init.ts       <- FAST SSR template renderer setup
+    ssr-subscriptions.ts <- keeps rendered elements from staying in memory
     runtime/          <- LitroOutlet, LitroLink, LitroPage (FAST)
   elena/
     index.ts          <- Elena adapter

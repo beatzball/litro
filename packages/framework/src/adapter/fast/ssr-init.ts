@@ -19,10 +19,12 @@
 
 import '@microsoft/fast-ssr/install-dom-shim.js';
 import fastSSR from '@microsoft/fast-ssr';
+import { skipDefinitionSubscriptions } from './ssr-subscriptions.js';
 import * as fastElement from '@microsoft/fast-element';
 import { escapeBoundValues } from './ssr-escape.js';
 
 const ssrResult = fastSSR({ renderMode: 'async' });
+skipDefinitionSubscriptions();
 escapeBoundValues(ssrResult.templateRenderer, fastElement);
 
 export const templateRenderer: ReturnType<typeof fastSSR>['templateRenderer'] = ssrResult.templateRenderer;

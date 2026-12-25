@@ -123,6 +123,10 @@
       "types": "./dist/adapter/fast/ssr-init.d.ts",
       "import": "./dist/adapter/fast/ssr-init.js"
     },
+    "./adapter/fast/ssr-subscriptions": {
+      "types": "./dist/adapter/fast/ssr-subscriptions.d.ts",
+      "import": "./dist/adapter/fast/ssr-subscriptions.js"
+    },
     "./adapter/fast/ssr-escape": {
       "types": "./dist/adapter/fast/ssr-escape.d.ts",
       "import": "./dist/adapter/fast/ssr-escape.js"

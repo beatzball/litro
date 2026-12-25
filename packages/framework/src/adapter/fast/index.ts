@@ -133,6 +133,9 @@ export const fastAdapter: FrameworkAdapter = {
       `import _fastSSR from '@microsoft/fast-ssr';`,
       `var _ssrResult = _fastSSR({ renderMode: 'async' });`,
       `globalThis.__litro_fast_template_renderer__ = _ssrResult.templateRenderer;`,
+      // Without this, FAST keeps every rendered element in memory.
+      `import { skipDefinitionSubscriptions as _skipSubs } from '@beatzball/litro/adapter/fast/ssr-subscriptions';`,
+      `_skipSubs();`,
       // Agent UI renders through the same renderer, without renderFastPage().
       `import * as _fastElement from '@microsoft/fast-element';`,
       `import { escapeBoundValues as _escapeBound } from '@beatzball/litro/adapter/fast/ssr-escape';`,
