@@ -48,7 +48,7 @@ Nitro handles all of this:
 - Server middleware, caching, static assets, SSG crawling
 - A plugin system with well-defined build lifecycle hooks
 
-Litro's server is Nitro. When you configure `NITRO_PRESET=cloudflare-workers` and run `litro build`, you get a Worker bundle. When you configure `LITRO_MODE=static`, you get a directory of prerendered HTML files. We don't maintain any of that deployment infrastructure — we benefit from the Nuxt ecosystem doing it.
+Litro's server is Nitro. When you configure `NITRO_PRESET=cloudflare_module` and run `litro build`, you get a Worker bundle. When you configure `LITRO_MODE=static`, you get a directory of prerendered HTML files. We don't maintain any of that deployment infrastructure — we benefit from the Nuxt ecosystem doing it.
 
 This also means Nitro improvements come to Litro automatically. New adapter? It works. Better build performance? We get it.
 

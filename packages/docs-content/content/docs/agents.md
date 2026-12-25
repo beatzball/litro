@@ -238,7 +238,7 @@ const model = openaiCompatible({
 });
 ```
 
-Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking that wire format, hosted or local. `apiKey` falls back to `OPENAI_API_KEY`; an optional `headers` map is merged into the request.
+Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking that wire format, hosted or local. Tools run only after the answer has ended whole; see [When an answer does not finish](#when-an-answer-does-not-finish). `apiKey` falls back to `OPENAI_API_KEY`; an optional `headers` map is merged into the request.
 
 ### anthropic
 
@@ -246,14 +246,45 @@ Streams over `${baseURL}/chat/completions`. Works against any endpoint speaking 
 import { anthropic } from '@beatzball/litro-agent/providers/anthropic';
 
 const model = anthropic({
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   // apiKey?:   falls back to process.env.ANTHROPIC_API_KEY (throws if neither is set)
   // baseURL?:  defaults to https://api.anthropic.com
-  // maxTokens?: defaults to 4096
+  // maxTokens?: output limit per model call, thinking included; defaults to 16000
+  // cache?:     prompt caching; defaults to true
 });
 ```
 
 Streams over `${baseURL}/v1/messages`. `apiKey` falls back to `ANTHROPIC_API_KEY`; a missing key throws lazily on the first stream.
+
+**Prompt caching is on.** Every call resends the instructions, the tools and the whole conversation, and Claude charges less for the part it has seen in the last few minutes. The provider marks two places: the end of the instructions, which every session of the agent shares, and the end of the conversation. Instructions or tools that change between calls, such as a timestamp in the instructions, stop the cache from matching.
+
+Writing to the cache costs more than plain input. An agent whose sessions are one short call each may never read it back. Set `cache: false` for that agent, or for an endpoint that rejects the `cache_control` field.
+
+Tools run only after the model's answer has ended with a request to run them, so a refused or cut-off answer never starts one. Claude's thinking blocks go back to the API unchanged for the length of a turn; they are never written to the session log, the stream or a trace.
+
+### When an answer does not finish
+
+A turn that ends early puts an `error` event before `turn-end`. When the provider knows why, the payload has a `code`:
+
+| `code` | Meaning | What your app can do |
+|---|---|---|
+| `refusal` | The model declined, or a content filter stopped the answer (`category: 'content_filter'`). `category` has the provider's category, if it gave one. | Remove the partial text of this turn from the screen and show `message`. Ask the user to rephrase, or use another model. |
+| `max_tokens` | The answer reached the output limit: `maxTokens` for `anthropic`, the server's own limit for `openai-compatible`. | Offer to continue, or raise the limit. |
+| `context_window` | The conversation fills the model's context window. | Start a new session. |
+| `incomplete` | The reply ended before the model finished, for example on a dropped connection. | Offer to try again. |
+| `unexpected_stop` | A stop reason the provider adapter does not handle. | Show `message`. |
+
+```ts
+if (ev.kind === 'error') {
+  const { message, code } = ev.payload as { message: string; code?: ProviderErrorCode };
+  if (code === 'refusal') clearPartialAnswer();
+  showNotice(message);
+}
+```
+
+`ProviderErrorCode` is exported from `@beatzball/litro-agent`. The `anthropic` and `openai-compatible` providers set these codes. `openai-compatible` never sets `context_window`: its servers report a full context as `length`, which is `max_tokens`. An error without a `code`, such as a failed request, carries only `message` and sometimes `status`.
+
+A cut-off answer stays in the conversation, so "go on" works as the next message. A refused turn does not: neither the user's message nor the partial answer is sent to the model again, because a model such as Claude keeps refusing while a declined turn is in the history. Both stay in the session log.
 
 ### scripted
 
@@ -314,12 +345,13 @@ It creates its parent directory if it does not exist, so the path above works on
 What it gives you over the default:
 
 - **Crash-safe sequence numbers.** `seq` is computed as `MAX(seq)+1` inside the same transaction as the insert, so there is no in-memory counter to lose on restart and no way for two writers to mint the same seq.
+- **A sync to disk on every append.** The JSONL store does not do this. Its events survive a crash of the server process, but a power loss or an operating system crash can lose the last ones. With `sqliteSessionStore`, SQLite asks the operating system to write each event to the disk before the append returns. On macOS the drive can still hold that write in its own cache.
 - **A cross-instance turn lease**, renewed on a heartbeat for the life of a turn and released in a `finally`.
 - **A live tail that still works across instances.** A GET reconnecting while the turn runs on a *different* instance cannot reach that instance's in-process broadcast, so it polls the store until the turn ends.
 
 **A lost lease does not abort the turn.** If an instance stalls past the lease TTL and another takes the lease over, the first stops renewing but runs its turn to completion. Aborting mid-turn would break the append-before-wire rule above, which is what makes the persisted log trustworthy in the first place.
 
-One deliberate trade: `node:sqlite`'s `DatabaseSync` is synchronous, so each append briefly blocks the event loop — the same call the JSONL store makes with an fsync per append. An async driver is a later addition.
+One deliberate trade: `node:sqlite`'s `DatabaseSync` is synchronous, so each append, with its sync, briefly blocks the event loop. An async driver is a later addition.
 
 ## Telemetry
 
@@ -343,8 +375,10 @@ Three spans per turn:
 | Span | When | Notable attributes |
 |---|---|---|
 | `invoke_agent <agent>` | once per turn | `gen_ai.agent.name`, `gen_ai.conversation.id` (the session id), `litro.agent.turn.rounds`, summed token usage |
-| `chat <model>` | once per provider round | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` / `output_tokens`, `litro.agent.round` |
+| `chat <model>` | once per provider round | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` / `output_tokens`, `gen_ai.usage.cache_read.input_tokens` / `cache_creation.input_tokens`, `litro.agent.round` |
 | `execute_tool <tool>` | once per tool call | `gen_ai.tool.name`, `gen_ai.tool.call.id`, `litro.agent.tool.ui` |
+
+`gen_ai.usage.input_tokens` counts every input token, cached ones included. The two `cache_` attributes are parts of it, and appear only when the provider reports cached tokens.
 
 Tool spans are parented to the **turn**, not to the chat round that dispatched them — a tool run is a sibling of the model call, not a child of it.
 

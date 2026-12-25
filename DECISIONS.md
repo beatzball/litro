@@ -144,9 +144,9 @@ Added as a workspace member scaffolded from the starlight recipe. References fra
 
 ---
 
-## Recipe CSS: `:not(:defined)` FOUC prevention
+## Recipe CSS: server-rendered content is visible before JavaScript
 
-Every recipe global stylesheet must include `:not(:defined) { visibility: hidden }`. Keeps unregistered custom elements invisible until definitions load, eliminating the flash. Uses `visibility: hidden` (not `display: none`) to preserve layout space.
+Recipe stylesheets no longer carry `:not(:defined) { visibility: hidden }`. The rule hid the whole server-rendered page until the client bundle had run. A page whose content the server does not render (the starlight FAST docs and blog post pages) hides its own tag only. This replaces the earlier decision that every recipe stylesheet must hide undefined elements. See rule CONTENT-005.
 
 ---
 

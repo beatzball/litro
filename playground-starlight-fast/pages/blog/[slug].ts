@@ -11,10 +11,11 @@ import { formatDate, isoDate } from '../../src/date-utils.js';
 
 // Register components — namespace imports prevent Rollup tree-shaking.
 import * as _starlightHeader from '../../src/components/starlight-header.js';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 globalThis.__litro_ce__ = { ...(globalThis as any).__litro_ce__, _starlightHeader };
 
 export interface BlogPostData {
-  post: Post;
+  post: PostSummary;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   siteTitle: string;
@@ -36,7 +37,7 @@ export const pageData = definePageData(async (event) => {
   const body = addHeadingIds(post.body);
 
   return {
-    post,
+    post: toSummary(post),
     body,
     toc,
     siteTitle: siteConfig.title,
@@ -51,8 +52,14 @@ export async function generateRoutes(): Promise<string[]> {
     .map(p => '/blog' + p.url.slice('/content/blog'.length));
 }
 
+// FAST does not render `:innerHTML` on the server, so the article is missing
+// until the client defines this element. Hide the page until then, or a reader
+// sees a title with no text under it (CONTENT-005).
+const hideUntilDefined =
+  '<style>@media (scripting: enabled) { page-blog-slug:not(:defined) { visibility: hidden; } }</style>';
+
 export const routeMeta = {
-  head: starlightHead,
+  head: starlightHead + hideUntilDefined,
   title: 'Blog — playground-starlight-fast',
 };
 

@@ -40,6 +40,9 @@ test('LitroLink click triggers SPA navigation', async ({ page }) => {
   // Before this the link is a plain anchor, and a click loads the document.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
 
+  // A click before the outlet settles is a normal page load (TEST-001).
+  await page.waitForSelector('litro-outlet[data-litro-settled]', { state: 'attached' });
+
   // Click the first litro-link (e.g. /blog/hello-world)
   await page.click('litro-link[href="/blog/hello-world"]');
   await page.waitForURL('**/blog/hello-world');

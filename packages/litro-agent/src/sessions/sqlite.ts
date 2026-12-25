@@ -21,8 +21,7 @@
  *
  * Deliberate v0.1 limitation: `node:sqlite`'s `DatabaseSync` is
  * synchronous, so every append briefly blocks the event loop. Correctness
- * first — the same call the JSONL store made with fsync-per-append. A
- * worker-thread or async driver is a later knob.
+ * first. A worker-thread or async driver is a later knob.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -30,7 +29,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AgentError } from '../errors.js';
 import { validateSessionId } from './file.js';
-import type { SessionEvent, SessionLease, SessionStore } from './types.js';
+import type { SessionEvent, SessionLease, SessionReadOptions, SessionStore } from './types.js';
 
 export interface SqliteSessionStoreOptions {
   /** Database file path. Use `':memory:'` only for single-connection tests
@@ -128,9 +127,10 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
   const leaseTtlMs = opts.defaultLeaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
 
   // WAL lets readers (live-tailing GETs, replays) proceed while a turn is
-  // appending. `synchronous = FULL` keeps the durability promise the JSONL
-  // store made with fsync-per-append: an event acknowledged to the runtime
-  // has hit the disk, which is what makes append-before-wire meaningful.
+  // appending. `synchronous = FULL` makes SQLite sync the log on every commit,
+  // so an event the client has seen also survives a power loss. The JSONL
+  // store does not sync: its events survive a process crash only. (On macOS a
+  // plain fsync leaves the write in the drive's cache; `fullfsync` is not set.)
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA synchronous = FULL');
   db.exec(`PRAGMA busy_timeout = ${opts.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS}`);
@@ -156,6 +156,12 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
   const insertStmt = db.prepare('INSERT INTO events (session_id, seq, ts, kind, payload) VALUES (?, ?, ?, ?, ?)');
   const readStmt = db.prepare(
     'SELECT seq, ts, kind, payload FROM events WHERE session_id = ? AND seq >= ? ORDER BY seq ASC',
+  );
+  // The kinds travel as one JSON array, so any number of them fits one
+  // prepared statement.
+  const readKindsStmt = db.prepare(
+    `SELECT seq, ts, kind, payload FROM events
+     WHERE session_id = ? AND seq >= ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY seq ASC`,
   );
   // Insert, or take over ONLY an expired row. The WHERE on the DO UPDATE is
   // what makes this atomic: a live lease makes the update a no-op and
@@ -216,9 +222,13 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
       }
     },
 
-    async *read(sessionId: string, fromSeq = 0): AsyncIterable<SessionEvent> {
+    async *read(sessionId: string, fromSeq = 0, readOpts?: SessionReadOptions): AsyncIterable<SessionEvent> {
       validateSessionId(sessionId);
-      const rows = readStmt.all(sessionId, fromSeq) as EventRow[];
+      const rows = (
+        readOpts?.kinds
+          ? readKindsStmt.all(sessionId, fromSeq, JSON.stringify(readOpts.kinds))
+          : readStmt.all(sessionId, fromSeq)
+      ) as EventRow[];
       for (const row of rows) {
         let payload: unknown;
         try {

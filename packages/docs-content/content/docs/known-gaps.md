@@ -362,7 +362,8 @@ documents many targets. Be precise about what that means:
   and [Coolify](/docs/deployment/coolify).
 - **The end-to-end suite exercises `node-server` and `static` only.** Cloudflare,
   Vercel, Netlify, Deno Deploy, AWS Lambda and Azure are real Nitro presets that
-  **Litro has never run**.
+  **Litro has never run**. Unit tests check which folders each build writes to,
+  and nothing past that.
 
 They are expected to work, because the work is Nitro's. But if you are choosing
 Litro *because* of a specific edge target, you are the first to try it.

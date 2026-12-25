@@ -50,7 +50,6 @@ const SLUG_TO_FRAMEWORK: Record<string, string> = {
 };
 
 export interface ComparePageData {
-  post: Post;
   body: string;
   siteTitle: string;
   nav: typeof siteConfig.nav;
@@ -110,7 +109,6 @@ export const pageData = definePageData(async (event) => {
   }
 
   return {
-    post,
     body,
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,

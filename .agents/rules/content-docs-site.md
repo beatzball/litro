@@ -18,15 +18,17 @@ names both files.
 ### CONTENT-002 — Format content dates with `toLocalDate()`
 
 Any code that displays `Post.date` passes it through `toLocalDate()` before
-`toLocaleDateString()` or local-time accessors.
+`toLocaleDateString()` or local-time accessors, or formats it with
+`timeZone: 'UTC'`.
 
 **Why:** YAML dates arrive as `Date` objects at UTC midnight, and after the JSON
 round-trip into `__litro_data__` they are ISO strings. Both show the previous
 day in timezones behind UTC. The server HTML and the hydrated client can
 disagree.
 
-**Check:** `packages/docs-ui/src/date-utils.ts`. Test with a browser timezone
-behind UTC.
+**Check:** `packages/docs-ui/src/date-utils.ts`. The recipes format with
+`timeZone: 'UTC'`; `packages/create-litro/src/recipe-dates.test.ts` covers
+them. Test with a browser timezone behind UTC.
 
 ### CONTENT-003 — Raw HTML in Markdown needs `rehype-raw` and a language class
 
@@ -53,24 +55,32 @@ it, so code blocks stay uncoloured.
 **Check:** `docs/pages/blog/[slug].ts` and `docs-ssr/pages/blog/[slug].ts` are
 the reference.
 
-### CONTENT-005 — A recipe's global stylesheet hides undefined elements
+### CONTENT-005 — Never hide server-rendered content until JavaScript loads
 
-Every global stylesheet a recipe links from its HTML shell starts with:
+No global stylesheet hides every undefined element (`:not(:defined)`). Hide only
+a named tag whose content the server does not render, and put that rule beside
+the page that needs it:
 
 ```css
-:not(:defined) {
-  visibility: hidden;
+@media (scripting: enabled) {
+  page-docs-slug:not(:defined) {
+    visibility: hidden;
+  }
 }
 ```
 
-**Why:** before client JavaScript defines the elements, the browser shows
-un-upgraded content, which flashes and shifts. `visibility` avoids the reflow
-that `display: none` causes.
+**Why:** `litro-outlet` and the page element are undefined until all JavaScript
+has run, so a rule on `:not(:defined)` left the whole server-rendered page blank
+until then, and blank for good when a script failed to load. A document rule
+does not reach into shadow roots, so it never covered the elements it was
+written for.
 
-**Check:** `git grep -n ":not(:defined)" -- '*.css'`. It is in
-`packages/create-litro/recipes/starlight/template/public/styles/starlight.css`,
-the starlight playgrounds and `docs/public/styles/starlight.css`. A new recipe
-with a global stylesheet needs it too.
+The FAST adapter does not render `:innerHTML` on the server, so the starlight
+FAST docs and blog post pages have no article text until the client defines
+them. Those two pages keep a rule for their own tag.
+
+**Check:** `packages/create-litro/src/first-paint.test.ts`, and the
+`first-paint.spec.ts` files under `e2e/`, which load pages with scripts blocked.
 
 ### CONTENT-006 — The docs' `sl-*` components do not render on the server
 
@@ -109,9 +119,9 @@ When a docs page imports a utility that uses `node:fs` or the Markdown
 toolchain, the site's `vite.config.ts` resolves that import to a stub for the
 browser build.
 
-**Why:** `definePageData` and `generateRoutes` run only on the server, but Vite
-still follows every top-level import in the page file and fails to bundle
-Node-only code.
+**Why:** `litro build` drops an import that only `definePageData` or
+`generateRoutes` uses (BUILD-012), but `litro dev` serves the page file as it
+is, and the browser then loads every import in it. Node-only code fails there.
 
 A stub replaces a module; it never re-types that module's data. The package
 stub re-exports `ALL_PACKAGE_SLUGS` from

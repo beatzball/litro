@@ -91,6 +91,18 @@ export function isServerPage(page: Node): boolean {
  */
 export const DATA_FAILED_ATTRIBUTE = 'data-litro-data-failed';
 
+/** Attribute on an empty `<template>` that follows a page whose render stopped halfway. */
+export const RENDER_FAILED_ATTRIBUTE = 'data-litro-render-failed';
+
+/**
+ * True when the server's page in this outlet is cut off. The router must not
+ * keep such a page: Lit hydrates what is there and does not report the missing
+ * end as an error, so the rest of the page would never appear.
+ */
+export function serverRenderFailed(outlet: Element): boolean {
+  return outlet.querySelector(`template[${RENDER_FAILED_ATTRIBUTE}]`) !== null;
+}
+
 /** True when the server tried to get this page's data and could not. */
 export function serverDataFailed(): boolean {
   return document.querySelector(`litro-outlet[${DATA_FAILED_ATTRIBUTE}]`) !== null;

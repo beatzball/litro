@@ -46,6 +46,23 @@ export class BlogSlugPage extends LitroPage {
 }
 ```
 
+## What Stays on the Server
+
+`litro build` removes server code from the browser bundle. In a page file it keeps the default export, and removes `pageData`, `generateRoutes`, `routeMeta` and every other export that the component does not use. The helpers and imports that only they use are removed too. Source maps do not contain the removed code.
+
+- **The returned data is public.** Everything the fetcher returns is in the page's HTML. Return only the fields the page needs.
+- **A shared module is browser code.** When a component imports a module, the browser can get all of that module. Keep database connections and keys in modules that only server code imports.
+- **A component cannot read `pageData`.** The build stops with an error that names the line. Read the result from `this.serverData`. A component can read `routeMeta`, and then `routeMeta` stays in the bundle.
+- **Browser code cannot import a removed export.** The build stops with an error that names both files. Move the export to a module of its own.
+- **A bare import stays.** `import './setup.js'` runs in the browser too, because such an import can register an element.
+- **Some code cannot be removed.** A `definePageData()` call inside a class, an object or a function stops the build. Set it to a top-level constant.
+
+The build prints a warning when it leaves out code that runs on load, for example `analytics.start()`, because only server code uses it. If the browser needs that code, put it in a module and import it in the page with `import './analytics.js'`. The build also warns when it keeps a module only because it registers an element.
+
+`litro dev` serves your source files as they are, fetchers included. Do not expose the dev server to a network you do not trust. `--host`, and a port that a container publishes, do that.
+
+These rules apply to apps that build with `litro build`, with Vite 5 or later. If you run `vite build` yourself, list `litroEntryPlugin()` from `@beatzball/litro/vite` in `vite.config.ts`.
+
 ## Reserved Fields
 
 Three optional string fields in the `definePageData` result are extracted server-side into the HTML shell and stripped from the serialized client JSON:

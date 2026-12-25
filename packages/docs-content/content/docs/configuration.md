@@ -52,6 +52,8 @@ Standard Vite config. The `litroContentPlugin()` bridges the `litro:content` vir
 
 `litroEntryPlugin()` keeps the client entry `app.js` free of shared code: everything the entry imports statically goes into one hashed `boot` chunk, so no other chunk imports `app.js`. That lets the page load the entry as `/_litro/app.js?v=<content hash>`, which changes with every deploy. Without the plugin the build prints a warning and the page loads the bare `/_litro/app.js`.
 
+In a production build, each page also names the scripts it needs with `<link rel="modulepreload">`, right before the `app.js` script tag. The browser then asks for all of them at once. Litro reads the names from the built files, so there is nothing to configure. A script behind an `import()` that may not run, such as one in a click handler, is not on the list.
+
 ```ts
 import { defineConfig } from 'vite';
 import litroContentPlugin, { litroEntryPlugin } from '@beatzball/litro/vite';

@@ -39,6 +39,23 @@ Compare the files in `dist/static/` before and after the update. To leave a page
 
 A `generateRoutes()` that throws, or that does not return an array of strings, now stops a static build, and the message names the page file. Before, an error in it was only a warning, and the build finished without those pages. If it reads from a service that can be down, catch the error there and return the paths that you know.
 
+## litro 0.18.2 / litro-agent 0.7.5
+
+A security release. Update both packages together: this version of `litro-agent` needs `litro` 0.18.2. Then build and deploy again, and delete your old deploys and the files they left on a CDN. The changelog says who was exposed, and which secrets to replace.
+
+Most apps need no code change. These changes can show in an app:
+
+- **FAST: a string in a binding is text.** If your app passed HTML as a plain string, the page now shows the tags. Use a nested template, and only for HTML you trust: ``${x => html`${html.partial(x.body)}`}``. See [FAST Element](/docs/adapters/fast).
+- **FAST: `<` inside `<style>` and `<script>`.** In a bound value it is written as `\3C ` or `\u003C`. Strings and JSON keep their meaning. Code that uses `<` as an operator does not, so write that code in the template itself.
+- **The client build has no page server code.** `litro build` now stops when browser code imports an export of a page file that the page's component does not use. Move that export to a file of its own. It also stops when a component reads `pageData`; read `this.serverData` instead.
+- **You run `vite build` yourself:** add `litroEntryPlugin()` to `vite.config.ts`, as described under 0.18.0. Without it the server code still ships.
+- **Cloudflare Pages:** set the output directory to `dist/server`. If it is `dist/`, the server code stays public after the update.
+- **Netlify and Vercel targets:** the server goes to `.netlify/functions-internal/` and `.vercel/output/`. Add `.netlify/` and `.vercel/` to `.gitignore`.
+- **Your config sets `output.dir` and `output.publicDir` to the same folder:** the server moves to `.nitro/output/server/`. Start it with `node .nitro/output/server/index.mjs`, or give `output.publicDir` a folder of its own.
+- **Your config sets `modules`:** keep the ones that `ssrPreset()` and `ssgPreset()` return.
+
+Litro now installs Vite 8.3.7 or newer. If your app has an older Vite in its own `package.json`, it still builds, from Vite 5 on. Update it when you can, because older versions have a security problem in the dev server.
+
 ## litro 0.18.0
 
 ### The client entry is no longer cached forever (issue 253)
