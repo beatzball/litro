@@ -83,6 +83,11 @@ export interface ShellOptions {
    */
   appScriptUrl?: string;
   /**
+   * URLs of module files to fetch early, as `<link rel="modulepreload">`
+   * right before the app script tag. See runtime/preloads.ts.
+   */
+  preloadUrls?: string[];
+  /**
    * When true, injects a polling script that checks /_litro/_litro-version.json
    * every 2.5s. Written by the Vite content plugin on each Markdown change;
    * served at /_litro/ by the existing publicAssets handler. When v changes the
@@ -265,6 +270,14 @@ export function buildShell(
   // deferred module bundle executes.
   const bodyScript = options?.bodyScript ?? '';
 
+  // PRELOADS go here and not in <head>. In <head> they compete with the files
+  // that block the first paint: with `inlineScripts: false`, the DSD polyfill
+  // is one. The page's HTML is already parsed at this point, so the first
+  // paint waits for nothing, and all the files are still asked for at once.
+  const preloadLinks = (options?.preloadUrls ?? [])
+    .map(url => `\n  <link rel="modulepreload" href="${url.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`)
+    .join('');
+
   // THE APP BUNDLE is the framework adapter bootstrap plus the page components.
   // `/_litro/` maps to `dist/client/` (the Vite output) through `publicAssets`
   // in `nitro.config.ts`.
@@ -273,7 +286,7 @@ export function buildShell(
   // read the served source. Nothing reads it, and it shipped on every page, so
   // the page component's name now lives only here and in the manifest.
   const foot = `</litro-outlet>
-${bodyScript}
+${bodyScript}${preloadLinks}
   <script type="module" src="${appScriptUrl}"></script>
 </body>
 </html>

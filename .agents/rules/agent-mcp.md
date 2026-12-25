@@ -204,3 +204,18 @@ it, because the resolution happens first.
 
 **Check:** `git grep -n "'source'" -- 'packages/*/vitest.config.ts'`. Any test
 that imports an SDK client is where this shows up.
+
+### AGENT-016 — A tool runs only after the answer says to run it
+
+A provider adapter yields `tool-call` events only after the model's stop reason
+arrives and is the one that asks for a tool run. Any stop reason it does not know
+becomes a `provider-error` with a `code`, never a `done`. `replayMessages` leaves
+out a refused turn, so it has to read `error` events as well as `message` events.
+
+**Why:** a refusal or a cut-off can arrive after a complete tool block, so a tool
+started from the block alone runs on a declined request. A refused turn that
+stays in the history makes the model refuse every later request.
+
+**Check:** `finish` in `packages/litro-agent/src/providers/anthropic.ts`,
+`replayMessages` in `packages/litro-agent/src/runtime/loop.ts`, and
+`packages/litro-agent/src/runtime/loop.anthropic.test.ts`.

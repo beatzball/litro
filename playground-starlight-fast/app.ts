@@ -4,15 +4,9 @@ import '@microsoft/fast-element/install-element-hydration.js';
 // Client runtime: FAST adapter router outlet and link custom elements.
 import '@beatzball/litro/adapter/fast/runtime';
 
-// Shoelace components (tree-shaken — only what the template uses)
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
-import '@shoelace-style/shoelace/dist/components/badge/badge.js';
-import '@shoelace-style/shoelace/dist/components/copy-button/copy-button.js';
-import '@shoelace-style/shoelace/dist/components/details/details.js';
-import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
-import '@shoelace-style/shoelace/dist/components/tab/tab.js';
-import '@shoelace-style/shoelace/dist/components/tab-panel/tab-panel.js';
+// Shoelace: the template uses no <sl-*> component, so none is registered. To
+// use one, import it here. Example:
+//   import '@shoelace-style/shoelace/dist/components/button/button.js';
 import { setBasePath } from '@shoelace-style/shoelace/dist/utilities/base-path.js';
 
 // Point Shoelace's icon loader at the served assets directory
