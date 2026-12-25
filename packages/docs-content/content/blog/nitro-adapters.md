@@ -38,10 +38,10 @@ These presets work with Litro today:
 |--------|---------|--------|
 | `node` (default) | `litro build` | `dist/server/server/index.mjs` — Node.js ESM server |
 | `node-cluster` | `NITRO_PRESET=node-cluster litro build` | Clustered Node.js for multi-core use |
-| `vercel` | `NITRO_PRESET=vercel litro build` | `.vercel/output/` directory |
-| `cloudflare-workers` | `NITRO_PRESET=cloudflare-workers litro build` | `dist/` for `wrangler publish` |
-| `cloudflare-pages` | `NITRO_PRESET=cloudflare-pages litro build` | `dist/` for Cloudflare Pages |
-| `netlify` | `NITRO_PRESET=netlify litro build` | `.netlify/` directory |
+| `vercel` | `NITRO_PRESET=vercel litro build` | `.vercel/output/` (server and static files) |
+| `cloudflare_module` (Workers) | `NITRO_PRESET=cloudflare_module litro build` | `dist/server/server/` and `dist/server/public/` for `wrangler deploy` |
+| `cloudflare-pages` | `NITRO_PRESET=cloudflare-pages litro build` | `dist/server/` — set this folder, not `dist/`, as the output directory in Cloudflare Pages |
+| `netlify` | `NITRO_PRESET=netlify litro build` | `.netlify/functions-internal/` (server) and `dist/` (publish directory) |
 | `aws-lambda` | `NITRO_PRESET=aws-lambda litro build` | Lambda handler bundle |
 | `deno-deploy` | `NITRO_PRESET=deno-deploy litro build` | Deno-compatible output |
 | `bun` | `NITRO_PRESET=bun litro build` | Bun-compatible server |
@@ -63,7 +63,7 @@ export default defineNitroConfig({
 Or via environment variable, which is useful for CI where you want one config file to target different environments:
 
 ```bash
-NITRO_PRESET=cloudflare-workers litro build
+NITRO_PRESET=cloudflare_module litro build
 ```
 
 ## Edge Adapters — Two Things to Know
@@ -79,7 +79,7 @@ By default, Nitro marks `@lit-labs/ssr` as an external dependency and expects th
 ```ts
 // nitro.config.ts
 export default defineNitroConfig({
-  preset: 'cloudflare-workers',
+  preset: 'cloudflare_module',
   externals: {
     inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
   },
@@ -123,13 +123,13 @@ NITRO_PRESET=vercel litro build
 vercel deploy --prebuilt
 ```
 
-The output follows Vercel's [Build Output API](https://vercel.com/docs/build-output-api/v3). The SSR function lands in `.vercel/output/functions/index.func/`, static assets in `.vercel/output/static/`.
+The output follows Vercel's [Build Output API](https://vercel.com/docs/build-output-api/v3). The SSR function lands in `.vercel/output/functions/__fallback.func/`, static assets in `.vercel/output/static/`.
 
 ## Cloudflare Workers Example
 
 ```bash
 # Build for Cloudflare Workers
-NITRO_PRESET=cloudflare-workers litro build
+NITRO_PRESET=cloudflare_module litro build
 
 # Deploy with Wrangler
 wrangler deploy

@@ -14,7 +14,15 @@ async function manifest(preset: string, isStatic: boolean): Promise<string> {
   mkdirSync(join(root, 'pages/blog'), { recursive: true });
   for (const file of ['blog/[slug].ts', 'index.ts', 'zoo.ts']) writeFileSync(join(root, 'pages', file), '');
   const nitro = {
-    options: { rootDir: root, preset, dev: false, publicAssets: [], virtual: {} as Record<string, string> },
+    options: {
+      rootDir: root,
+      buildDir: join(root, '.nitro'),
+      output: { dir: join(root, 'dist'), serverDir: join(root, 'dist/server'), publicDir: join(root, 'dist/public') },
+      preset,
+      dev: false,
+      publicAssets: [],
+      virtual: {} as Record<string, string>,
+    },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     hooks: { hook: vi.fn() },
   };

@@ -39,9 +39,32 @@ interface TemplateRenderer {
 
 async function getTemplateRenderer(): Promise<TemplateRenderer> {
   const shared = (globalThis as Record<string, unknown>).__litro_fast_template_renderer__;
-  if (shared) return shared as TemplateRenderer;
-  const mod = await import('@beatzball/litro/adapter/fast/ssr-init');
-  return mod.templateRenderer as unknown as TemplateRenderer;
+  const renderer =
+    shared ?? (await import('@beatzball/litro/adapter/fast/ssr-init')).templateRenderer;
+  await escapeValues(renderer as object);
+  return renderer as TemplateRenderer;
+}
+
+/**
+ * Makes the renderer print a component's values as text. `@microsoft/fast-ssr`
+ * does not do that itself (SSR-010), and an app can set the shared renderer by
+ * hand, so nothing may have done it yet. Cheap after the first call.
+ *
+ * An older litro cannot do it at all. Then this throws: the HTML would carry
+ * whatever a visitor or a model wrote as markup.
+ */
+async function escapeValues(renderer: object): Promise<void> {
+  let escapeModule: typeof import('@beatzball/litro/adapter/fast/ssr-escape');
+  try {
+    escapeModule = await import('@beatzball/litro/adapter/fast/ssr-escape');
+  } catch (cause) {
+    throw new AgentError(
+      'uiFast(): the installed @beatzball/litro cannot escape values in server-rendered FAST ' +
+        'components, so text from a user or a model could become markup. Update @beatzball/litro.',
+      { status: 500, cause },
+    );
+  }
+  escapeModule.escapeBoundValues(renderer, await import('@microsoft/fast-element'));
 }
 
 function customElementTagNames(template: string): string[] {

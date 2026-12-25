@@ -92,9 +92,9 @@ pnpm --filter <pkg> build
 A module that browser code imports reads environment variables through
 `globalThis.process?.env`, never bare `process.env` at the top level.
 
-**Why:** in a production bundle the server-only exports are tree-shaken away, so
-the bad read disappears. `litro dev` serves live source, which runs it in the
-browser. `ReferenceError: process is not defined` then stops the whole client
+**Why:** the production client build removes a page's server-only exports and
+what only they use (BUILD-012), so the bad read can disappear there. `litro dev`
+serves live source, which runs it in the browser. `ReferenceError: process is not defined` then stops the whole client
 module graph.
 
 **Check:** `packages/docs-ui/src/route-meta.ts` and `packages/docs-ui/src/seo.ts`
@@ -292,3 +292,47 @@ into the page outside `buildShell()` and `getHeadScripts()`. The Vite plugin
 fails the build when a `fileName` does not match its source.
 `e2e/playground/strict-csp.spec.ts` serves the playground under a strict
 policy in `pnpm test:e2e:preview`; CI does not run that suite.
+
+### BUILD-012 — The client build removes a page's server code
+
+`litroServerExportsPlugin()` keeps the default export of a page, and removes
+every other export that the component does not use: `pageData`,
+`generateRoutes`, `routeMeta` and any helper. It also removes every top-level
+constant set to a `definePageData()` call from every app module. The helpers and
+imports that only the removed code used go too. `litro build` passes the plugin to Vite itself, in
+`packages/framework/src/cli/client-build.ts`. Do not start `vite build` there as
+a command again, and do not move the step to a `transform` hook.
+
+**Why:** the router loads a page with a dynamic `import()`, and a bundler keeps
+every export of such a module. Tree shaking does not remove them. Until this
+step existed, the source of every fetcher was in a public file. An app's
+`vite.config.ts` does not change when the package is updated, so a plugin that
+has to be listed there does not reach existing apps. A `transform` hook would
+leave the fetcher in the source map, because a map holds what `load` returned.
+
+What the step cannot do, so keep it in mind when you write a page:
+
+- A module that browser code also imports is browser code. Only its
+  `definePageData()` constants are removed. Put a connection or a key in a
+  module that only server code imports.
+- A bare import (`import './x.js'`) always stays, because it may register an
+  element.
+- When only server code imports a module that registers an element, that module
+  stays, and the build prints a warning. Any other code that ran on load is left
+  out, and the build prints a warning that names it.
+- A `definePageData()` call inside a class, an object or a function cannot be
+  removed. The build stops.
+
+An app can have an older Vite than this repository. `buildClient()` supports
+Vite 5 and later, and stops the build on anything older. Do not use a Vite API
+there without a check for Vite 5.
+- `litro dev` does not remove anything. Vite's dev server gives out any file
+  under the project root.
+
+**Check:** `packages/framework/src/cli/client-build.test.ts` builds one app per
+adapter with no Litro plugin in its config, and looks for marker strings in
+every emitted file, source maps included.
+`packages/framework/src/cli/client-build-command.test.ts` fails when the CLI
+starts the `vite` command instead. `node scripts/verify-scaffolded-apps.mjs`
+reports `SERVER-CODE-IN-CLIENT` for every recipe, and its `11ty-blog:lit:vite5`
+variant builds with Vite 5 and without `litroEntryPlugin()` in the config.
