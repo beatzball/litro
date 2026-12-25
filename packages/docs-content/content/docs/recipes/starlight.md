@@ -77,9 +77,18 @@ The fire theme uses a dark background with orange keywords, sky-blue strings, an
 
 ## Shoelace Integration
 
-The recipe includes Shoelace web components for enhanced UI elements (buttons, badges, copy buttons). Use Shoelace components directly in your Markdown via custom HTML, or in page components:
+The recipe installs [Shoelace](https://shoelace.style), serves its icons and loads its light theme. It registers no Shoelace component, because the template uses none, so an `<sl-*>` tag does nothing until you add its import.
+
+To add a component, import it in the client entry (`app-main.ts`, or `app.ts` with the FAST adapter):
+
+```ts
+import '@shoelace-style/shoelace/dist/components/button/button.js';
+```
+
+Then use it in your Markdown as raw HTML, or in a page component:
 
 ```html
 <sl-button variant="primary">Get Started</sl-button>
-<sl-copy-button value="pnpm create @beatzball/litro my-app"></sl-copy-button>
 ```
+
+Shoelace components render in the browser only, not on the server. Without JavaScript the tag shows its text content and nothing else, so use a plain `<a>` for a link.
