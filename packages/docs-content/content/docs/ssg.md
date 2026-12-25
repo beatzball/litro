@@ -21,19 +21,7 @@ export default defineNitroConfig({
 });
 ```
 
-Also add the `ssgPlugin` to the `build:before` hook:
-
-```ts
-import ssgPlugin from '@beatzball/litro/plugins/ssg';
-
-hooks: {
-  'build:before': async (nitro) => {
-    await contentPlugin(nitro);
-    await pagesPlugin(nitro);
-    await ssgPlugin(nitro);   // ← generates prerender routes
-  },
-},
-```
+If you set `modules` in the same file, keep the ones from the preset: `modules: [...(ssgPreset().modules ?? []), myModule]`. `generateRoutes()` needs them.
 
 ## Build
 
@@ -43,9 +31,20 @@ litro build
 
 Output goes to `dist/static/`. Each route produces a `.html` file.
 
+Every page file without parameters is in the output, whether or not another page links to it. To leave a page out, add its path to `prerender.ignore`:
+
+```ts
+const ssg = ssgPreset();
+
+export default defineNitroConfig({
+  ...ssg,
+  prerender: { ...ssg.prerender, ignore: ['/drafts'] },
+});
+```
+
 ## `generateRoutes()`
 
-For dynamic routes (e.g. `pages/docs/[slug].ts`), export `generateRoutes()` to tell the SSG plugin which slugs to prerender:
+For dynamic routes (e.g. `pages/docs/[slug].ts`), export `generateRoutes()` to say which paths to prerender. It works the same in a catch-all page (`[...slug].ts`):
 
 ```ts
 export async function generateRoutes(): Promise<string[]> {
@@ -55,6 +54,8 @@ export async function generateRoutes(): Promise<string[]> {
     .map(p => '/docs' + p.url.slice('/content/docs'.length));
 }
 ```
+
+It runs once per build, on the server, in the same bundle that renders the pages. If it throws, the build stops and names the page file. A dynamic page without `generateRoutes()` gets a warning, and only the paths that another page links to are in the output.
 
 ## Navigation in SSG
 

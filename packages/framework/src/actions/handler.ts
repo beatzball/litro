@@ -74,34 +74,88 @@ function sendError(event: H3Event, err: unknown): string {
   return JSON.stringify(payload);
 }
 
+/** Resolves when the client has taken what is already written, or has left. */
+function clientReady(res: H3Event['node']['res']): Promise<void> | undefined {
+  if (!res.writableNeedDrain) return undefined;
+  return new Promise((resolve) => {
+    const done = () => {
+      res.off('drain', done);
+      res.off('close', done);
+      resolve();
+    };
+    res.on('drain', done);
+    res.on('close', done);
+  });
+}
+
 /** Streams an AsyncIterable result as NDJSON (see serialize.ts for the line
  *  protocol). Errors thrown mid-iteration become an err line — headers are
  *  already sent, so the HTTP status stays 200 and the client rethrows from
- *  the payload. h3 1.15 sends returned web ReadableStreams natively;
- *  backpressure comes from pull(). */
+ *  the payload.
+ *
+ *  The iterable runs only as fast as the client reads, and `return()` is
+ *  called on it when the client leaves, so its `finally` blocks run. Who does
+ *  that depends on the runtime:
+ *    - Edge and other web runtimes get this ReadableStream as the response
+ *      body. They call pull() and cancel() themselves.
+ *    - On Node, h3 1.15 pipes the stream with `res.write()`, ignores a full
+ *      socket buffer, and never cancels. So this stream watches `res` itself.
+ *  Do not read `res.destroyed` to see if a client has left while streaming:
+ *  the stand-in `res` of the web runtimes is destroyed as soon as the handler
+ *  returns, before the body is read. */
 function streamResponse(event: H3Event, iterable: AsyncIterable<unknown>): ReadableStream<Uint8Array> {
   setResponseHeader(event, 'content-type', 'application/x-ndjson; charset=utf-8');
   setResponseHeader(event, 'cache-control', 'no-store');
   const encoder = createStreamEncoder();
   const textEncoder = new TextEncoder();
   const iterator = iterable[Symbol.asyncIterator]();
+  const { res } = event.node;
+  let ended = false;
+
+  // The response is over, so a cleanup error has nowhere to go but the log.
+  async function stopIterable(): Promise<void> {
+    try {
+      await iterator.return?.();
+    } catch (err) {
+      console.warn('[litro] A streaming action failed while it was being stopped:', err);
+    }
+  }
+
   return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const clientLeft = () => {
+        if (ended) return;
+        ended = true;
+        controller.close();
+        void stopIterable();
+      };
+      if (res.closed || res.destroyed) clientLeft(); // left while the action ran
+      else if (res.socket) res.once('close', clientLeft);
+    },
     async pull(controller) {
+      await clientReady(res);
+      if (ended) return;
       try {
         const next = await iterator.next();
-        if (next.done) {
-          controller.enqueue(textEncoder.encode(encoder.done()));
-          controller.close();
+        if (ended) return;
+        if (!next.done) {
+          controller.enqueue(textEncoder.encode(encoder.value(next.value)));
           return;
         }
-        controller.enqueue(textEncoder.encode(encoder.value(next.value)));
+        controller.enqueue(textEncoder.encode(encoder.done()));
       } catch (err) {
+        if (ended) return;
         controller.enqueue(textEncoder.encode(encoder.error(toErrorPayload(err))));
-        controller.close();
+        // The iterable may still be open: a value that cannot be serialized
+        // throws here, not inside it.
+        void stopIterable();
       }
+      ended = true;
+      controller.close();
     },
     async cancel() {
-      await iterator.return?.();
+      ended = true;
+      await stopIterable();
     },
   });
 }

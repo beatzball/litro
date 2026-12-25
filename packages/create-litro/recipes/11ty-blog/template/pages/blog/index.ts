@@ -2,19 +2,19 @@ import { html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
+import { toSummary, type PostSummary } from '../../src/post-summary.js';
 import '../../src/components/litro-footer.js';
 
 export interface BlogIndexData {
-  posts: Post[];
+  posts: PostSummary[];
 }
 
 function toDate(d: Date | string): Date { return d instanceof Date ? d : new Date(d as string); }
 
 export const pageData = definePageData(async (_event) => {
   const posts = await getPosts();
-  return { posts } satisfies BlogIndexData;
+  return { posts: posts.map(toSummary) } satisfies BlogIndexData;
 });
 
 @customElement('page-blog')

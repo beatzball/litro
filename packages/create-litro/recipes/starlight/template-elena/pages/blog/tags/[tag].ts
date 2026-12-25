@@ -1,17 +1,17 @@
 import { html, unsafeHTML } from '@elenajs/core';
 import { LitroPage } from '@beatzball/litro/adapter/elena/page';
 import { definePageData } from '@beatzball/litro';
-import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { siteConfig } from '../../../server/starlight.config.js';
 import { starlightHead } from '../../../src/route-meta.js';
 import { formatDate, isoDate } from '../../../src/date-utils.js';
+import { toSummary, type PostSummary } from '../../../src/post-summary.js';
 // Re-exporting child components prevents Rollup tree-shaking.
 export { StarlightPage } from '../../../src/components/starlight-page.js';
 
 export interface TagPageData {
   tag: string;
-  posts: Post[];
+  posts: PostSummary[];
   siteTitle: string;
   nav: typeof siteConfig.nav;
 }
@@ -22,7 +22,7 @@ export const pageData = definePageData(async (event) => {
   const posts = all.filter(p => p.url.startsWith('/content/blog/'));
   return {
     tag,
-    posts,
+    posts: posts.map(toSummary),
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,
   } satisfies TagPageData;
