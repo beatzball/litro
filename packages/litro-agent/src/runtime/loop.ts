@@ -170,8 +170,10 @@ async function runToolCall(
  *  stay absent — a provider that reports nothing produces no usage
  *  attributes rather than zeros. */
 function addUsage(total: Usage, round: Usage): void {
-  if (round.inputTokens !== undefined) total.inputTokens = (total.inputTokens ?? 0) + round.inputTokens;
-  if (round.outputTokens !== undefined) total.outputTokens = (total.outputTokens ?? 0) + round.outputTokens;
+  for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+    const count = round[key];
+    if (count !== undefined) total[key] = (total[key] ?? 0) + count;
+  }
 }
 
 /** Errors that cut a good answer short, as opposed to discarding it. */
@@ -268,8 +270,7 @@ async function runTurnBody(
           // naturally -- `done` needs no control-flow handling.
           providerContent = ev.providerContent;
           if (ev.usage) {
-            roundUsage.inputTokens = ev.usage.inputTokens;
-            roundUsage.outputTokens = ev.usage.outputTokens;
+            Object.assign(roundUsage, ev.usage);
           }
         }
       }

@@ -12,7 +12,7 @@
  * telemetry off costs one boolean check per hook.
  */
 import { isUIResult } from '../ui/index.js';
-import type { ProviderRequest } from '../providers/types.js';
+import type { ProviderRequest, ProviderUsage } from '../providers/types.js';
 import type { AgentSpan, AgentTracer, SpanAttributes, TelemetryConfig } from './types.js';
 
 // --- GenAI semantic conventions -------------------------------------------
@@ -27,6 +27,9 @@ export const GEN_AI = {
   agentName: 'gen_ai.agent.name',
   inputTokens: 'gen_ai.usage.input_tokens',
   outputTokens: 'gen_ai.usage.output_tokens',
+  /** Both are subsets of `input_tokens`, as the conventions define it. */
+  cacheReadTokens: 'gen_ai.usage.cache_read.input_tokens',
+  cacheWriteTokens: 'gen_ai.usage.cache_creation.input_tokens',
   toolName: 'gen_ai.tool.name',
   toolCallId: 'gen_ai.tool.call.id',
   toolDescription: 'gen_ai.tool.description',
@@ -57,9 +60,15 @@ const NOOP_SPAN: AgentSpan = {
   end() {},
 };
 
-export interface Usage {
-  inputTokens?: number;
-  outputTokens?: number;
+export type Usage = ProviderUsage;
+
+function usageAttributes(usage: Usage): SpanAttributes {
+  return {
+    [GEN_AI.inputTokens]: usage.inputTokens,
+    [GEN_AI.outputTokens]: usage.outputTokens,
+    [GEN_AI.cacheReadTokens]: usage.cacheReadTokens,
+    [GEN_AI.cacheWriteTokens]: usage.cacheWriteTokens,
+  };
 }
 
 export interface Telemetry {
@@ -159,8 +168,7 @@ export function resolveTelemetry(config?: TelemetryConfig | null): Telemetry {
     endTurn(span, info) {
       span.setAttributes({
         [LITRO.rounds]: info.rounds,
-        [GEN_AI.inputTokens]: info.usage.inputTokens,
-        [GEN_AI.outputTokens]: info.usage.outputTokens,
+        ...usageAttributes(info.usage),
       });
       applyError(span, info.error);
       span.end();
@@ -183,8 +191,7 @@ export function resolveTelemetry(config?: TelemetryConfig | null): Telemetry {
     endChat(span, info) {
       span.setAttributes({
         [LITRO.toolCalls]: info.toolCalls,
-        [GEN_AI.inputTokens]: info.usage.inputTokens,
-        [GEN_AI.outputTokens]: info.usage.outputTokens,
+        ...usageAttributes(info.usage),
         [GEN_AI.outputMessages]: content([{ role: 'assistant', content: info.text }]),
       });
       applyError(span, info.error);
