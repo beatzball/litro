@@ -6,6 +6,7 @@
  *   1. Installs the DOM shim (provides globalThis.document, HTMLElement, etc.)
  *   2. Calls fastSSR() which patches FAST Element's internals to use
  *      SSR-compatible rendering (SSRElementController, SSR template compiler)
+ *   3. Makes the renderer print bound values as text (ssr-escape.ts)
  *
  * The templateRenderer is stored as a module-level singleton so the adapter's
  * renderPage() can access it without re-initializing.
@@ -18,7 +19,10 @@
 
 import '@microsoft/fast-ssr/install-dom-shim.js';
 import fastSSR from '@microsoft/fast-ssr';
+import * as fastElement from '@microsoft/fast-element';
+import { escapeBoundValues } from './ssr-escape.js';
 
 const ssrResult = fastSSR({ renderMode: 'async' });
+escapeBoundValues(ssrResult.templateRenderer, fastElement);
 
 export const templateRenderer: ReturnType<typeof fastSSR>['templateRenderer'] = ssrResult.templateRenderer;

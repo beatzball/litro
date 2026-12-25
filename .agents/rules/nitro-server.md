@@ -125,3 +125,27 @@ whole fix, and issue 233 stays open.
 **Check:** `packages/framework/src/plugins/__tests__/duplicate-component-tag.test.ts`.
 Do not add a second check in `generateManifestModule` or `generateClientRoutes`,
 and do not change `fileToComponentTag` to avoid the collision.
+
+### NITRO-011 — The server bundle never lands in the public folder
+
+Output folders are decided in `packages/framework/src/config/output-dirs.ts`,
+after Nitro has resolved the target. Do not add a fixed `output` for a target
+anywhere else, and do not remove the `keepServerPrivate()` call from
+`pagesPlugin`.
+
+**Why:** a preset function runs before Nitro knows the target, so its
+`output.dir: 'dist/server'` overrode the host's own folders. Netlify publishes
+`dist`, so the server bundle and its source maps were public there. Nitro also
+empties `output.dir` and `output.publicDir` before it copies the assets, which
+deleted `dist/client` on Netlify, and deleted the last build on every
+`litro dev` start. All of these builds exit 0.
+
+Compare with the folder the host publishes, not with `output.publicDir`: with a
+`baseURL` of `/shop/`, that is `dist/shop`, and Netlify publishes `dist`.
+
+`stageAssets()` moves the client build to `node_modules/.litro/assets/` when
+Nitro is about to delete it. Read its folder from `nitro.options.publicAssets`,
+never as a fixed `dist/client`.
+
+**Check:** `packages/framework/src/config/__tests__/output-dirs.test.ts` runs
+Nitro's own config loading and `prepare()` for every target the docs name.
