@@ -10,8 +10,7 @@
  *      by the catch-all Nitro handler (server/routes/[...].ts)
  *   4. Write `routes.generated.ts` — consumed at build time by the
  *      Litro client bootstrap (app.ts → LitroRouter)
- *   5. Push all non-dynamic routes into `nitro.options.prerender.routes` for
- *      static site generation support
+ *   5. In a static build, tell the prerenderer about every page (see ssg.ts)
  *
  * Virtual module strategy (from R-4 research):
  *   nitro.options.virtual['#litro/page-manifest'] is set to the generated
@@ -31,6 +30,7 @@ import { clientFilesWithFetchers } from './client-fetchers.js';
 import { scanPageFiles } from './page-files.js';
 import { resolveAdapter } from '../adapter/resolve.js';
 import sideEffectsPlugin from './side-effects.js';
+import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
 import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
 import {
@@ -306,6 +306,8 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // pulls in do not, and SSR prints unexpanded tags. See side-effects.ts.
   sideEffectsPlugin(nitro);
 
+  // Static builds: this hook runs again after Nitro has prerendered the site.
+  reportPrerenderRoutes(nitro);
   // Never write the server bundle into the public folder — see output-dirs.ts.
   keepServerPrivate(nitro);
 
@@ -438,7 +440,12 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     // 3a. Set the virtual module — used by Rollup in production Nitro builds
     //     (no real directory, so absolute-path imports are required).
     nitro.options.virtual['#litro/page-manifest'] = generateManifestModule(
-      routes, pageFiles, rootDir, 'virtual', preamble, postamble,
+      routes, pageFiles, rootDir, 'virtual', preamble,
+      postamble + prerenderPagesStatement(
+        nitro,
+        // In import order, which is not the order of `routes`.
+        pageFiles.map(f => ({ file: relative(rootDir, f), route: routes.find(r => r.filePath === f)! })),
+      ),
     );
 
     // 3b. Write the physical stub file — used by @rollup/plugin-node-resolve
@@ -461,23 +468,6 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
       nitro.logger.warn(
         `[litro] Could not write dist/client/routes.generated.ts: ${(err as Error).message}`
       );
-    }
-
-    // 5. Add all static (non-dynamic, non-catch-all) routes to prerender.routes.
-    //    Dynamic routes require explicit listing via the page's generateRoutes()
-    //    export — that is handled by the SSG plugin.
-    const staticRoutes = routes
-      .filter(r => !r.isDynamic && !r.isCatchAll)
-      .map(r => r.path);
-
-    if (staticRoutes.length > 0) {
-      const existing = nitro.options.prerender?.routes ?? [];
-      // Deduplicate — other plugins (or config) may have already added some routes
-      const merged = Array.from(new Set([...existing, ...staticRoutes]));
-      if (!nitro.options.prerender) {
-        (nitro.options as any).prerender = {};
-      }
-      nitro.options.prerender.routes = merged;
     }
   }
 

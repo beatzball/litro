@@ -164,3 +164,19 @@ never as a fixed `dist/client`.
 
 **Check:** `packages/framework/src/config/__tests__/output-dirs.test.ts` runs
 Nitro's own config loading and `prepare()` for every target the docs name.
+### NITRO-012 — A plugin cannot add prerender routes in `build:before`
+
+Do not push into `nitro.options.prerender.routes` from a `build:before` hook.
+Page paths reach the prerenderer through `takePrerenderRoutes()`
+(`packages/framework/src/runtime/prerender-routes.ts`), which the page handler
+sends in the `x-nitro-prerender` header of the first page.
+
+**Why:** `nitro build` copies `prerender.routes` first, then creates a second
+Nitro instance to render with, and runs `build:before` on that one. A route
+added there is never read. `generateRoutes()` worked that way for months: the
+build logged the right paths, and wrote only the ones a link pointed to. An
+explicit `prerender.routes` list also replaces Nitro's default start at `/`, so
+`staticSiteModule` always adds `/`.
+
+**Check:** `packages/framework/src/plugins/__tests__/ssg-prerender.test.ts` runs
+a real prerender and looks for the files.

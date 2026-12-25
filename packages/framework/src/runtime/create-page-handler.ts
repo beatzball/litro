@@ -23,6 +23,7 @@ import { appEntryUrl } from './app-entry.js';
 import type { AppScriptUrl } from './app-entry.js';
 import { shellScriptFiles } from './shell-scripts.js';
 import type { ShellScriptFiles } from './shell-scripts.js';
+import { takePrerenderRoutes } from './prerender-routes.js';
 import type { SkipLink } from './shell.js';
 import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';
@@ -205,12 +206,14 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
     setResponseHeader(event, 'vary', 'Accept');
 
     // Hint the OG image route to Nitro's prerenderer so crawlLinks-discovered
-    // pages also get their OG images prerendered.
+    // pages also get their OG images prerendered. In a static build, the first
+    // page also names every other page (see prerender-routes.ts).
     const pagePath = getRequestURL(event).pathname;
     const ogRoute = pagePath === '/'
       ? '/__og/index.png'
       : `/__og${pagePath}.png`;
-    setResponseHeader(event, 'x-nitro-prerender', ogRoute);
+    const pageRoutes = (await takePrerenderRoutes()).map(encodeURIComponent);
+    setResponseHeader(event, 'x-nitro-prerender', [ogRoute, ...pageRoutes].join(','));
 
     // Kept outside the try so the fallback shell can still ask whether the
     // adapter needs the DSD polyfill. Undefined when resolving it threw.
