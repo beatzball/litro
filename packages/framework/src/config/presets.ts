@@ -19,9 +19,12 @@
  *   - `crawlLinks: true` — Nitro's prerender crawler follows <a href> links
  *     found in already-prerendered HTML. This catches links hardcoded in
  *     templates but does NOT discover LitroRouter routes (client-side JS).
- *     All LitroRouter routes must be added via generateRoutes() exports.
+ *     Pages with parameters name their paths in a generateRoutes() export.
  *   - `failOnError: false` — a missing generateRoutes export or a failing page
  *     is a console.warn, not a build failure. Allows partial prerender in CI.
+ *     A generateRoutes() that throws does stop the build.
+ *   - `modules` — needed for generateRoutes(). An app that sets its own
+ *     `modules` must keep the ones this preset returns.
  *   - `autoSubfolderIndex: true` — /about → /about/index.html. Enables clean
  *     URLs on hosts that serve directory indexes (Netlify, GitHub Pages, etc.).
  *
@@ -32,6 +35,7 @@
  */
 
 import type { NitroConfig } from 'nitropack';
+import { staticSiteModule } from '../plugins/ssg.js';
 
 /**
  * Returns Nitro config for static site generation (SSG) mode.
@@ -46,6 +50,7 @@ export function ssgPreset(): Partial<NitroConfig> {
       dir: 'dist/static',
       publicDir: 'dist/static',
     },
+    modules: [staticSiteModule],
     prerender: {
       // crawlLinks discovers <a href> links in prerendered HTML output.
       // Does NOT discover LitroRouter client-side routes — those require

@@ -125,3 +125,20 @@ whole fix, and issue 233 stays open.
 **Check:** `packages/framework/src/plugins/__tests__/duplicate-component-tag.test.ts`.
 Do not add a second check in `generateManifestModule` or `generateClientRoutes`,
 and do not change `fileToComponentTag` to avoid the collision.
+
+### NITRO-012 — A plugin cannot add prerender routes in `build:before`
+
+Do not push into `nitro.options.prerender.routes` from a `build:before` hook.
+Page paths reach the prerenderer through `takePrerenderRoutes()`
+(`packages/framework/src/runtime/prerender-routes.ts`), which the page handler
+sends in the `x-nitro-prerender` header of the first page.
+
+**Why:** `nitro build` copies `prerender.routes` first, then creates a second
+Nitro instance to render with, and runs `build:before` on that one. A route
+added there is never read. `generateRoutes()` worked that way for months: the
+build logged the right paths, and wrote only the ones a link pointed to. An
+explicit `prerender.routes` list also replaces Nitro's default start at `/`, so
+`staticSiteModule` always adds `/`.
+
+**Check:** `packages/framework/src/plugins/__tests__/ssg-prerender.test.ts` runs
+a real prerender and looks for the files.

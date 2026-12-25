@@ -111,18 +111,13 @@ answers `false` for every module outside its own runtime. A page's
 `import './components/litro-card.js'` binds no names, so Rollup deletes it, the
 element is never registered on the server, and SSR prints `<litro-card>` with
 no shadow root. The build exits 0. `litro dev` does not show it — dev serves
-live source and never runs Rollup. An SSG build can also hide it by accident:
-the SSG plugin loads every DYNAMIC page through jiti to call
-`generateRoutes()`, which registers that page's elements in the same process
-the prerenderer uses. Elements reachable only from a STATIC page get no such
-rescue, which is why two components from one page file behaved differently.
+live source and never runs Rollup.
 
 A dependency is not covered — it keeps its own `"sideEffects"` field
 (BUILD-001), which is how `packages/docs-ui` has always worked.
 
 **Check:** `packages/framework/src/plugins/side-effects.ts` and the call to it
-at the top of `pagesPlugin`. To test a built site without the jiti rescue,
-render from the bundle alone:
+at the top of `pagesPlugin`. To test a built site, render from the bundle alone:
 
 ```sh
 node --input-type=module -e "
