@@ -205,7 +205,7 @@
     "satori": "^0.33.5",
     "seroval": "^1.6.11",
     "unified": "^11.0.5",
-    "vite": "^8.1.6"
+    "vite": "^8.3.7"
   },
   "devDependencies": {
     "@elenajs/core": "1.0.0",
