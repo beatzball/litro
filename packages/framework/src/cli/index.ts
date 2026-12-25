@@ -6,7 +6,7 @@
  *           Nitro orchestrates the server; Vite middleware is injected via devHandlers
  *           in the project's nitro.config.ts.
  *
- * build:    Runs `vite build` (client bundle → dist/client/) then `nitro build`.
+ * build:    Runs Vite's build (client bundle → dist/client/) then `nitro build`.
  *           Accepts --mode=static|server (default: server).
  *
  * generate: Alias for `litro build --mode static`.
@@ -22,14 +22,15 @@
  *           `nitro preview` was removed in Nitro 2.13. Listens on 127.0.0.1
  *           unless --host is given, then on 0.0.0.0.
  *
- * Delegates entirely to the `nitro` and `vite` CLI binaries found in the project's
- * node_modules. Does NOT use execa — only Node.js built-in child_process.spawn.
+ * Delegates to the project's own `nitro` binary and `vite` package. Vite runs
+ * through vite-build.ts, which adds the plugins every client build needs. Does NOT use execa — only Node.js built-in child_process.spawn.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { scanAndWriteClientRoutes } from '../plugins/pages.js';
 import { parsePortArg, resolvePort } from './port.js';
 import { docsCommand } from './docs.js';
@@ -64,6 +65,13 @@ function run(
   return child;
 }
 
+/** `vite build` with Litro's own plugins added. See vite-build.ts. */
+const viteBuildScript = fileURLToPath(new URL('./vite-build.js', import.meta.url));
+
+function runClientBuild(): ReturnType<typeof spawn> {
+  return run(`"${process.execPath}"`, [`"${viteBuildScript}"`]);
+}
+
 switch (command) {
   case 'dev': {
     // Always scan pages and write routes.generated.ts so Vite's dev middleware
@@ -88,10 +96,9 @@ switch (command) {
       console.log('[litro] Building client bundle...');
       const binPath = join(cwd, 'node_modules', '.bin');
       const pathSep = process.platform === 'win32' ? ';' : ':';
-      spawnSync('vite build', {
+      spawnSync(process.execPath, [viteBuildScript], {
         cwd,
         stdio: 'inherit',
-        shell: true,
         env: { ...process.env, PATH: `${binPath}${pathSep}${process.env.PATH}` },
       });
     }
@@ -148,7 +155,7 @@ switch (command) {
 
       // Stage 1: Build client bundle with Vite → dist/client/
       console.log('[litro] Building client bundle (vite build)...');
-      const vite = run('vite', ['build']);
+      const vite = runClientBuild();
       // Stage 2: Build server bundle with Nitro → .output/
       // The exit listener added by run() calls process.exit, so we override it
       // here to allow chaining.
@@ -174,7 +181,7 @@ switch (command) {
       await scanAndWriteClientRoutes(cwd);
 
       console.log('[litro] Building client bundle (vite build)...');
-      const vite = run('vite', ['build']);
+      const vite = runClientBuild();
       vite.removeAllListeners('exit');
       vite.on('exit', (code) => {
         if (code !== 0) {

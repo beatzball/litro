@@ -82,8 +82,14 @@ export async function generateRoutes(): Promise<string[]> {
     .map(p => '/docs' + p.url.slice('/content/docs'.length));
 }
 
+// FAST does not render `:innerHTML` on the server, so the article is missing
+// until the client defines this element. Hide the page until then, or a reader
+// sees a title with no text under it (CONTENT-005).
+const hideUntilDefined =
+  '<style>@media (scripting: enabled) { page-docs-slug:not(:defined) { visibility: hidden; } }</style>';
+
 export const routeMeta = {
-  head: starlightHead,
+  head: starlightHead + hideUntilDefined,
   title: 'Docs — playground-starlight-fast',
 };
 

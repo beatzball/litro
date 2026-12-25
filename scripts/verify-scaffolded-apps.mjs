@@ -73,6 +73,10 @@ const VARIANTS = [
   // stays, because both shapes have to keep working: this one exists only so the
   // HYDRATE-ORDER check has a trigger it can actually see.
   { recipe: 'fullstack', adapter: 'lit', id: 'fullstack:lit:barrel', fixture: 'barrel' },
+  // An app made before July 2026 that updates only the package: it has Vite 5
+  // and a config without `litroEntryPlugin()`. The marker check below then proves that
+  // `litro build` itself removes the server code (BUILD-012).
+  { recipe: '11ty-blog', adapter: 'lit', id: '11ty-blog:lit:vite5', fixture: 'vite5' },
 ];
 
 /** Workspace packages an app installs from the registry. */
@@ -266,6 +270,53 @@ function applyBarrelFixture(appDir) {
 }
 
 /**
+ * Strings planted in the home page's server-only code: one inside the
+ * `definePageData` fetcher, one in a helper that only the fetcher calls.
+ * Neither may be in any file under `dist/client`, and both have to be in the
+ * server's output, or the check looks for something that was never there.
+ */
+const FETCHER_MARKER = 'litro-verify-inside-fetcher';
+const HELPER_MARKER = 'litro-verify-inside-helper';
+/** In an exported function that nothing uses. The server build drops it too. */
+const EXPORT_MARKER = 'litro-verify-inside-export';
+
+function plantServerMarkers(appDir) {
+  const page = join(appDir, 'pages/index.ts');
+  const source = readFileSync(page, 'utf-8');
+  const start = 'export const pageData = definePageData(async (_event) => {';
+  if (!source.includes(start)) {
+    throw new Error(`[verify] ${page} has no "${start}", so plantServerMarkers() needs updating.`);
+  }
+  writeFileSync(
+    page,
+    source.replace(
+      start,
+      () =>
+        `const verifyHelper = () => ${JSON.stringify(HELPER_MARKER)};\n${start}\n` +
+        `  (globalThis as any).__litroVerify = [${JSON.stringify(FETCHER_MARKER)}, verifyHelper()];`,
+    ) + `\nexport async function verifyExport() { return ${JSON.stringify(EXPORT_MARKER)}; }\n`,
+  );
+}
+
+/** Turns a fresh app into one from before Vite 8 and `litroEntryPlugin()`. */
+function applyVite5Fixture(appDir) {
+  const config = join(appDir, 'vite.config.ts');
+  const source = readFileSync(config, 'utf-8');
+  // The import stays. It does nothing without the call.
+  const old = source.replace(/,?\s*litroEntryPlugin\(\)/, '');
+  if (old === source) {
+    throw new Error(`[verify] ${config} does not call litroEntryPlugin(), so applyVite5Fixture() needs updating.`);
+  }
+  writeFileSync(config, old);
+  const manifestPath = join(appDir, 'package.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+  for (const group of [manifest.dependencies, manifest.devDependencies]) {
+    if (group?.vite) group.vite = '^5.4.11';
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+}
+
+/**
  * The two markers that decide whether Lit hydration installed.
  *
  * `@lit-labs/ssr-client/lit-element-hydrate-support.js` patches nothing itself.
@@ -425,6 +476,8 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
   if (!step.ok) { results.push({ id, status: 'SCAFFOLD-FAIL', detail: step.error }); continue; }
 
   if (fixture === 'barrel') applyBarrelFixture(dir);
+  if (fixture === 'vite5') applyVite5Fixture(dir);
+  plantServerMarkers(dir);
 
   // Force every Litro package to the packed tarball, transitive deps included.
   const manifestPath = join(dir, 'package.json');
@@ -490,6 +543,27 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
       detail:
         'The build succeeded but the client bundle is not valid JavaScript, so ' +
         'the site is blank in a browser.\n' + step.error,
+    });
+    continue;
+  }
+
+  // The fetcher and what only it uses run on the server. In the browser build
+  // they would be public. See BUILD-012.
+  const planted = [FETCHER_MARKER, HELPER_MARKER];
+  const serverOutput = ['dist/server', '.nitro'].map((d) => join(dir, d)).filter((d) => existsSync(d));
+  const unplanted = planted.filter((m) => !serverOutput.some((d) => grepDir(d, m)));
+  const leaked = [...planted, EXPORT_MARKER].filter((m) => grepDir(join(dir, 'dist/client'), m));
+  if (unplanted.length > 0 || leaked.length > 0) {
+    results.push({
+      id,
+      status: leaked.length > 0 ? 'SERVER-CODE-IN-CLIENT' : 'NO-SERVER-MARKER',
+      detail:
+        leaked.length > 0
+          ? `dist/client contains ${leaked.join(' and ')}, which pages/index.ts has only in its ` +
+            `definePageData fetcher, a helper of it, or an export that nothing uses. Anyone can read it. See ` +
+            `packages/framework/src/vite/server-exports.ts.`
+          : `The server build does not contain ${unplanted.join(' and ')}, so the check on ` +
+            `dist/client proves nothing. plantServerMarkers() needs updating.`,
     });
     continue;
   }
@@ -585,7 +659,9 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
   const entryImporters = scripts.filter(
     (rel) => rel !== 'app.js' && /["'`](?:\.\.?\/)+app\.js["'`]/.test(readChunk(rel)),
   );
-  if (entryImporters.length > 0) {
+  // The Vite 5 app has no such plugin, by design. The server build sees that
+  // and loads the entry without a version.
+  if (entryImporters.length > 0 && fixture !== 'vite5') {
     results.push({
       id,
       status: 'ENTRY-SHARED',
