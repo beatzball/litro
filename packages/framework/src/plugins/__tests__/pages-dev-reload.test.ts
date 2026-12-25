@@ -33,7 +33,12 @@ function fakeNitro(rootDir: string) {
   const hooks: Record<string, (...args: unknown[]) => unknown> = {};
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const nitro = {
-    options: { rootDir, virtual: {} as Record<string, string>, prerender: { routes: [] as string[] } },
+    options: {
+      rootDir,
+      output: { serverDir: '/out/server', publicDir: '/out/public' },
+      virtual: {} as Record<string, string>,
+      prerender: { routes: [] as string[] },
+    },
     logger,
     hooks: { hook: (name: string, fn: (...args: unknown[]) => unknown) => { hooks[name] = fn; } },
   };

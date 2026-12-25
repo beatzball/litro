@@ -168,7 +168,7 @@ Since both frameworks use Nitro, deployment configuration is the same:
 
 ```bash
 # Deploy to Cloudflare Workers
-NITRO_PRESET=cloudflare-workers litro build
+NITRO_PRESET=cloudflare_module litro build
 
 # Deploy to Vercel
 NITRO_PRESET=vercel litro build
