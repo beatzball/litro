@@ -213,7 +213,7 @@ Litro uses Nitro for server and deployment. The same Vercel preset that Nuxt.js 
 NITRO_PRESET=vercel litro build
 
 # Cloudflare Workers
-NITRO_PRESET=cloudflare-workers litro build
+NITRO_PRESET=cloudflare_module litro build
 
 # Static (CDN)
 litro build --mode static
