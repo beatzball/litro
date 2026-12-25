@@ -125,3 +125,19 @@ whole fix, and issue 233 stays open.
 **Check:** `packages/framework/src/plugins/__tests__/duplicate-component-tag.test.ts`.
 Do not add a second check in `generateManifestModule` or `generateClientRoutes`,
 and do not change `fileToComponentTag` to avoid the collision.
+
+### NITRO-010 — The dev Vite watcher uses neither fsevents nor polling on macOS
+
+`litroViteDevConfig()` sets `useFsEvents: false` and `usePolling: false` in
+`server.watch` on macOS. Keep both, and set neither on other systems.
+
+**Why:** Vite runs inside Nitro's dev worker thread, and Nitro terminates that
+worker on every rebuild. Terminating a thread with an open fsevents watcher
+aborts the process with SIGABRT, so `litro dev` died on the first edit after a
+page load. With `useFsEvents: false` alone, the watcher falls back to polling on
+macOS, which cost 20% of a CPU core on the docs site while idle. On other
+systems an inline `usePolling` would override the app's own `vite.config.ts`.
+
+**Check:** `packages/framework/src/runtime/__tests__/vite-dev.test.ts`. CI runs
+it on Linux, which has no fsevents, so run that file on a Mac before you change
+the watcher options or bump Vite.
