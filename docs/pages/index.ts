@@ -548,8 +548,9 @@ function arrange<T extends { title: string }>(
  * It is called from `definePageData`, never at module scope, for two reasons.
  * The page must read the same with JavaScript off, so the token markup has to
  * be in the prerendered HTML rather than produced in a browser; and the
- * fetcher does not reach the client bundle, which is what keeps highlight.js
- * out of it. `grep -c hljs docs/dist/client/app.js` is the check.
+ * client build removes the fetcher with everything only it uses, this function
+ * and highlight.js included (BUILD-012). A call at module scope would keep
+ * both. `grep -rl registerLanguage docs/dist/client` finds nothing.
  *
  * `applyHighlighting` takes and returns a whole `<pre><code>` block, so the
  * inner markup is unwrapped here: this page draws its own `<pre>`, which

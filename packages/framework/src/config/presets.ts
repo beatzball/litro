@@ -29,9 +29,13 @@
  *   - `preset` defaults to 'node-server' but can be overridden for edge
  *     targets: ssrPreset('cloudflare-pages'), ssrPreset('vercel-edge'), etc.
  *   - All Nitro deployment adapters are supported — no custom adapters needed.
+ *   - The build goes to `dist/server`, except on Vercel and Netlify, which read
+ *     it from folders of their own. See `output-dirs.ts`. An app that sets its
+ *     own `modules` must keep the ones a preset returns.
  */
 
 import type { NitroConfig } from 'nitropack';
+import { outputDirsModule } from './output-dirs.js';
 
 /**
  * Returns Nitro config for static site generation (SSG) mode.
@@ -40,12 +44,11 @@ import type { NitroConfig } from 'nitropack';
  *   export default defineNitroConfig({ ...ssgPreset(), ...rest })
  */
 export function ssgPreset(): Partial<NitroConfig> {
+  const output = { dir: 'dist/static', publicDir: 'dist/static' };
   return {
     preset: 'static',
-    output: {
-      dir: 'dist/static',
-      publicDir: 'dist/static',
-    },
+    output,
+    modules: [outputDirsModule(output, 'static')],
     prerender: {
       // crawlLinks discovers <a href> links in prerendered HTML output.
       // Does NOT discover LitroRouter client-side routes — those require
@@ -81,11 +84,11 @@ export function ssgPreset(): Partial<NitroConfig> {
  *   export default defineNitroConfig({ ...ssrPreset(), ...rest })
  */
 export function ssrPreset(preset = 'node-server'): Partial<NitroConfig> {
+  const output = { dir: 'dist/server' };
   return {
     preset,
-    output: {
-      dir: 'dist/server',
-    },
+    output,
+    modules: [outputDirsModule(output, 'server')],
 
     // Enables Nitro's AsyncLocalStorage-based event context so in-process
     // defineAction calls can resolve the current H3Event via useEvent().

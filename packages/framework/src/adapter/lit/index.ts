@@ -12,31 +12,8 @@
 
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { render } from '@lit-labs/ssr';
-import type { RenderResult } from '@lit-labs/ssr';
 import type { FrameworkAdapter } from '../types.js';
-
-/**
- * Converts Lit SSR's RenderResult (a sync Iterable of strings and Promises)
- * into an AsyncIterable<string> that the adapter interface expects.
- *
- * RenderResult is `Iterable<string | Promise<RenderResult>>`. Items are
- * either string chunks (emitted synchronously) or Promises that resolve to
- * nested RenderResults (for async component rendering). This function
- * flattens both into a single async string stream.
- */
-async function* renderResultToAsyncIterable(
-  result: RenderResult,
-): AsyncIterable<string> {
-  for (const chunk of result) {
-    if (typeof chunk === 'string') {
-      yield chunk;
-    } else {
-      // chunk is Promise<RenderResult> — await and recurse
-      const nested = await chunk;
-      yield* renderResultToAsyncIterable(nested);
-    }
-  }
-}
+import { batchRenderResult } from '../stream.js';
 
 /**
  * Render a Lit component to an AsyncIterable<string> of HTML chunks.
@@ -50,7 +27,7 @@ function renderLitPage(tag: string, serverData: unknown): AsyncIterable<string> 
   const template = serverData != null
     ? html`<${tagStatic} .serverData=${serverData}></${tagStatic}>`
     : html`<${tagStatic}></${tagStatic}>`;
-  return renderResultToAsyncIterable(render(template));
+  return batchRenderResult(render(template));
 }
 
 export const litAdapter: FrameworkAdapter = {
