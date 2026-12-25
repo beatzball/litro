@@ -224,6 +224,7 @@ packages/framework/src/adapter/
     index.ts          <- FAST Element adapter
     ensure-dom.ts     <- DOM shim for Node.js SSR
     ssr-init.ts       <- FAST SSR template renderer setup
+    ssr-subscriptions.ts <- keeps rendered elements from staying in memory
     runtime/          <- LitroOutlet, LitroLink, LitroPage (FAST)
   elena/
     index.ts          <- Elena adapter
@@ -240,7 +241,7 @@ packages/framework/src/adapter/
 Each adapter's `renderPage(tag, serverData)` returns an `AsyncIterable<string>` of HTML chunks:
 
 - **Lit**: `@lit-labs/ssr` renders Declarative Shadow DOM with `.serverData` property binding
-- **FAST**: `@microsoft/fast-ssr` renders DSD; serverData passed via `globalThis.__litro_ssr_page_data__`
+- **FAST**: `@microsoft/fast-ssr` renders DSD with a `:serverData` property binding
 - **Elena**: Direct rendering — instantiate component, call `render()`, stringify, recursively expand nested CEs
 
 ### Manifest preamble / postamble
@@ -248,7 +249,7 @@ Each adapter's `renderPage(tag, serverData)` returns an `AsyncIterable<string>` 
 The `#litro/page-manifest` virtual module needs framework-specific setup code:
 
 - **Lit**: No preamble needed (SSR packages are inlined)
-- **FAST**: Preamble installs DOM shim and creates `templateRenderer` before any component imports
+- **FAST**: Preamble installs DOM shim and creates `templateRenderer` before any component imports. `adapter/fast/ssr-escape.ts` makes that renderer print bound strings as text, which the library does not do (SSR-010)
 - **Elena**: Preamble installs HTMLElement shim and `customElements` registry
 
 The preamble appears at the top of the manifest module, before page module imports. ESM evaluates imports in declaration order, so the preamble code runs first.

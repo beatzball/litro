@@ -155,3 +155,37 @@ existing app is fixed by upgrading the framework.
 scroll it. Grepping for the CSS text cannot see this bug — the broken build
 shipped the reset too, it simply could not reach the element. A page that
 declares `static override styles` without composing goes red there.
+
+### SSR-009 — Request data never travels through module or global state
+
+An adapter hands page data to the page element as a property: `.serverData` for
+Lit, `:serverData` for FAST, the instance's props for Elena. Do not put it on
+`globalThis` or in a module variable for the component to pick up, not even for
+the length of one render.
+
+**Why:** a render is not one step. It yields HTML and waits for the socket, and
+other requests run in those gaps. The FAST adapter once set a global before the
+render and read it in `connectedCallback`. When several requests waited on one
+shared promise, half of the pages showed another request's data.
+
+**Check:** `packages/framework/src/adapter/__tests__/fast-page-data.test.ts`
+sends parallel requests through one shared promise. A test that sends one
+request at a time cannot see this bug.
+
+### SSR-010 — A string in a FAST binding is text, and only our wrapper makes it so
+
+Render FAST on the server only with a renderer that went through
+`escapeBoundValues()` (`packages/framework/src/adapter/fast/ssr-escape.ts`). The
+manifest preamble, `ssr-init.ts`, the adapter and agent UI
+(`packages/litro-agent/src/ui/fast.ts`) call it. For HTML on purpose,
+use a nested `html` template or `html.partial()` inside one, never a plain
+string.
+
+**Why:** `@microsoft/fast-ssr` escapes a string in an attribute, but prints a
+string between tags as it is. A visitor's `<img onerror=...>` became part of
+the page. The browser writes the same value with `textContent`, so nothing
+looks wrong until someone reads the server HTML.
+
+**Check:** `packages/framework/src/adapter/__tests__/bound-values.test.ts`. Run
+it when you bump `@microsoft/fast-ssr`: the wrapper throws on a version it does
+not know.

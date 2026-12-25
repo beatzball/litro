@@ -1,5 +1,18 @@
 # @beatzball/litro-agent
 
+## 0.7.5
+
+### Patch Changes
+
+- 7e04968: Security fix for agent UI with the FAST adapter: `ui()` now makes sure that a component's values are escaped in the server-rendered HTML, also when the app made the FAST renderer itself. Before, text from a user or a model in a component's attribute could become markup. This needs the `@beatzball/litro` release that has the matching FAST fix. With an older one, `ui()` throws an error that asks you to update. The Lit renderer was not affected.
+- 3681ca1: Move to parse5 8.1.1, which fixes a crash on malformed input (GHSA-wp8c-jm64-5g84).
+- Updated dependencies [3681ca1]
+- Updated dependencies [fb77a22]
+- Updated dependencies [d5691e0]
+- Updated dependencies [ee47266]
+- Updated dependencies [f14abbe]
+  - @beatzball/litro@0.18.2
+
 ## 0.7.4
 
 ### Patch Changes

@@ -489,7 +489,7 @@ describe('runTurn', () => {
     await runTurn(deps, 'one');
     await runTurn(deps, 'two');
 
-    expect(asked).toEqual([{ kinds: ['message'] }, { kinds: ['message'] }]);
+    expect(asked).toEqual([{ kinds: ['message', 'error'] }, { kinds: ['message', 'error'] }]);
     expect(requests[1]!.messages).toEqual([
       { role: 'user', content: 'one' },
       { role: 'assistant', content: 'answer' },

@@ -21,8 +21,7 @@
  *
  * Deliberate v0.1 limitation: `node:sqlite`'s `DatabaseSync` is
  * synchronous, so every append briefly blocks the event loop. Correctness
- * first — the same call the JSONL store made with fsync-per-append. A
- * worker-thread or async driver is a later knob.
+ * first. A worker-thread or async driver is a later knob.
  */
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -128,9 +127,10 @@ export function sqliteSessionStore(opts: SqliteSessionStoreOptions): SqliteSessi
   const leaseTtlMs = opts.defaultLeaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
 
   // WAL lets readers (live-tailing GETs, replays) proceed while a turn is
-  // appending. `synchronous = FULL` keeps the durability promise the JSONL
-  // store made with fsync-per-append: an event acknowledged to the runtime
-  // has hit the disk, which is what makes append-before-wire meaningful.
+  // appending. `synchronous = FULL` makes SQLite sync the log on every commit,
+  // so an event the client has seen also survives a power loss. The JSONL
+  // store does not sync: its events survive a process crash only. (On macOS a
+  // plain fsync leaves the write in the drive's cache; `fullfsync` is not set.)
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA synchronous = FULL');
   db.exec(`PRAGMA busy_timeout = ${opts.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS}`);

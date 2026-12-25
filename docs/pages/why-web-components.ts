@@ -17,7 +17,6 @@ import { compareStyles } from '@beatzball/litro-docs-ui/src/compare-styles.js';
 import '@beatzball/litro-docs-ui/src/components/starlight-header.js';
 
 export interface WhyWebComponentsData {
-  post: Post;
   body: string;
   siteTitle: string;
   nav: typeof siteConfig.nav;
@@ -53,7 +52,6 @@ export const pageData = definePageData(async (_event) => {
   });
 
   return {
-    post,
     body,
     siteTitle: siteConfig.title,
     nav: siteConfig.nav,

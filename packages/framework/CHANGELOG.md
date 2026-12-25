@@ -1,5 +1,53 @@
 # litro
 
+## 0.18.2
+
+### Patch Changes
+
+- 3681ca1: Require Vite 8.3.7 or newer. Older 8.x releases allow remote code execution when the dev server is exposed to the network (GHSA-p4f5-76q4-ffq7). Apps that pin an older Vite should update it.
+- fb77a22: Security fix for the FAST adapter: a string in a template binding is now escaped in server-rendered HTML. Before, a value such as `${x => x.name}` was printed as HTML, so text from a user could add elements and scripts to the page (stored cross-site scripting). Array values in attributes, `:className` and `:classList` had the same problem. Apps that use the FAST adapter should upgrade. The Lit and Elena adapters were not affected.
+
+  If your app passed HTML as a plain string to get it into the server output, which the FAST docs suggested, it now shows as text. Use a nested template instead: `${x => html`${html.partial(x.body)}`}`, and only for HTML you trust.
+
+  A `<` in a value inside `<style>` or `<script>` is now written as `\3C ` or `\u003C`. CSS strings and JSON keep their meaning, but a piece of JavaScript or CSS that uses `<` as an operator does not. Write that code in the template itself.
+
+  A `HTMLBindingDirective` made by hand and used both as an attribute and as text now throws an error, because its value cannot be escaped for both. Templates written with `html` are not affected.
+
+- d5691e0: Security fix for the FAST adapter: page data is now bound to the page element of its own request. Before, it passed through a global value during server rendering, so parallel requests could show one request's `serverData` in the HTML of another. Apps that use the FAST adapter with per-user or per-route page data should upgrade. No app code has to change. The Lit and Elena adapters were not affected.
+- ee47266: Security fix: some builds put the server bundle in a folder that the host publishes. Anyone could then download the server code, its source maps, and every secret written in that code. All versions up to 0.18.1 are affected. A server that you run yourself with Node, Bun or Deno is not affected.
+
+  **You were exposed if you deployed one of these:**
+
+  - **Netlify:** a build with the `netlify` target. The server was in `dist/server/`, and Netlify publishes `dist/`.
+  - **Cloudflare Pages, with `dist/` as the output directory.** Our blog post said to do this. The server was in `dist/server/_worker.js/`.
+  - **A static site (`ssgPreset()`) built with a server target in `NITRO_PRESET`**, such as `netlify`, `vercel` or `node-server`. The server was inside `dist/static/`.
+  - **Vercel, probably, if it published `dist/`.** The server was in `dist/server/functions/`. We did not test this on Vercel.
+
+  **What to do:**
+
+  1. Upgrade, delete your local `dist/` folder, build, and deploy again.
+  2. **Cloudflare Pages: change the output directory to `dist/server`.** The upgrade alone does not fix this one.
+  3. A static site built with `NITRO_PRESET=cloudflare-pages` and put on another host: build it without `NITRO_PRESET`. The upgrade alone does not fix this one either.
+  4. Delete your old deploys at the host. A new deploy does not remove them, and each can keep its own address.
+  5. Replace every secret that was written in server code, or put into it at build time.
+
+  To check a site, look in the folder that you published. If a folder named `server`, `functions` or `_worker.js` in there holds `.mjs`, `.js` or `.ts` files, its server code was public. The one exception is a `_worker.js` folder at the top, on Cloudflare Pages.
+
+  **What changed:** with the `netlify` target, the server goes to `.netlify/functions-internal/`, and the client build is no longer missing from the deploy. With the `vercel` target, the build goes to `.vercel/output/`. Litro moves the server bundle out of the published folder in other setups too, and prints a warning. `litro dev` no longer deletes the last build in `dist/server/` or `dist/static/`.
+
+  **You may have to change your start command** if your config sets `output.dir` and `output.publicDir` to the same folder. The server then moves to `.nitro/output/server/`, so start it with `node .nitro/output/server/index.mjs`. Better: give `output.publicDir` a folder of its own. Other apps need no config change.
+
+- f14abbe: Security: `litro build` now removes a page's server-only code from the browser bundle. In earlier versions the source of `pageData`, `generateRoutes`, `routeMeta` and every other export of a page, and of the modules that only they import, was in the public client files. If you turned on `build.sourcemap`, the source maps had it too.
+
+  What to do:
+
+  - Update, run `litro build` and deploy. The fix also works if your app still has its own older Vite, from version 5 on. Below Vite 5 the build stops and says what to install. An older Vite can have a security problem of its own in the dev server, so move to Vite 8.3.7 or newer when you can.
+  - If you run `vite build` yourself, add `litroEntryPlugin()` from `@beatzball/litro/vite` to `vite.config.ts`. Without it the server code still ships.
+  - Delete the old JavaScript files and source maps from your CDN, and delete old deploys that are still online. A new deploy does not remove them.
+  - Replace every password, key and token that was written in a page file, or in a module that only page server code used. Values that the code read from `process.env` at run time were not in the bundle, unless your Vite config inserts them with `define`.
+
+  The build now stops with an error in these cases: a component reads `pageData` (read `this.serverData` instead), browser code imports a page export that the page's component does not use (move it to a module of its own), or a `definePageData()` call is inside a class, an object or a function (set it to a top-level constant). It warns when it leaves out code that runs on load.
+
 ## 0.18.1
 
 ### Patch Changes

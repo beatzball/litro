@@ -15,7 +15,7 @@ import type { AgentConfig, ToolConfig, ToolDefinition } from '../index.js';
 import { TOOL_CONFIG } from '../index.js';
 import { toolInputJSONSchema } from './json-schema.js';
 import { errorMessage, errorType, runTool } from './tool-call.js';
-import type { ChatMessage, ProviderRequest, ToolCallPart, ToolSpec } from '../providers/types.js';
+import type { ChatMessage, ProviderErrorCode, ProviderEvent, ProviderRequest, ToolCallPart, ToolSpec } from '../providers/types.js';
 import type { SessionEvent, SessionEventKind, SessionStore } from '../sessions/types.js';
 import type { AgentSpan } from '../telemetry/types.js';
 import { NOOP_TELEMETRY, type Telemetry, type Usage } from '../telemetry/runtime.js';
@@ -63,13 +63,27 @@ function buildToolSpecs(tools: Map<string, ToolDefinition>): ToolSpec[] {
  *  session event (user + assistant text) from prior turns AND the current
  *  turn's just-appended user message. Tool-call/tool-result/ui events from
  *  PAST turns are intentionally NOT replayed -- the model only ever sees
- *  the accumulated final text of past turns, never their tool exchanges. */
+ *  the accumulated final text of past turns, never their tool exchanges.
+ *
+ *  Two things in the log are left out on purpose:
+ *  - An assistant message with no text (a model may end its turn with nothing
+ *    to say). There is nothing in it to replay, and an API may reject it.
+ *  - A turn the model refused, user message included. Anthropic documents that
+ *    later requests keep getting refused while the declined turn stays in the
+ *    history. */
 async function replayMessages(store: SessionStore, sessionId: string): Promise<ChatMessage[]> {
   const out: ChatMessage[] = [];
-  for await (const ev of store.read(sessionId, 0, { kinds: ['message'] })) {
+  let turnStart = 0;
+  for await (const ev of store.read(sessionId, 0, { kinds: ['message', 'error'] })) {
     // A custom store may ignore `kinds` and yield everything.
+    if (ev.kind === 'error' && (ev.payload as { code?: ProviderErrorCode } | null)?.code === 'refusal') {
+      out.length = turnStart;
+      continue;
+    }
     if (ev.kind !== 'message') continue;
     const p = ev.payload as { role: 'user' | 'assistant'; text: string };
+    if (p.role === 'user') turnStart = out.length;
+    else if (p.text === '') continue;
     out.push({ role: p.role, content: p.text });
   }
   return out;
@@ -157,9 +171,18 @@ async function runToolCall(
  *  stay absent — a provider that reports nothing produces no usage
  *  attributes rather than zeros. */
 function addUsage(total: Usage, round: Usage): void {
-  if (round.inputTokens !== undefined) total.inputTokens = (total.inputTokens ?? 0) + round.inputTokens;
-  if (round.outputTokens !== undefined) total.outputTokens = (total.outputTokens ?? 0) + round.outputTokens;
+  for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+    const count = round[key];
+    if (count !== undefined) total[key] = (total[key] ?? 0) + count;
+  }
 }
+
+/** Errors that cut a good answer short, as opposed to discarding it. */
+const TRUNCATED: ReadonlySet<ProviderErrorCode | undefined> = new Set<ProviderErrorCode>([
+  'max_tokens',
+  'context_window',
+  'incomplete',
+]);
 
 /** The turn body. Returns the turn's terminal error (for the span), or
  *  undefined on a clean finish. Separated from `runTurn` purely so the
@@ -214,7 +237,8 @@ async function runTurnBody(
     let accumulatedText = '';
     const toolCallParts: ToolCallPart[] = [];
     const toolResultMessages: ChatMessage[] = [];
-    let providerError: { message: string; status?: number } | undefined;
+    let providerError: Extract<ProviderEvent, { type: 'provider-error' }> | undefined;
+    let providerContent: unknown[] | undefined;
     const roundUsage: Usage = {};
 
     // One `chat` span per provider call. Tool spans dispatched from inside
@@ -238,15 +262,16 @@ async function runTurnBody(
           const content = await runToolCall(deps, tel, turnSpan, callEvent, call);
           toolResultMessages.push({ role: 'tool', toolCallId: ev.id, content });
         } else if (ev.type === 'provider-error') {
-          providerError = { message: ev.message, status: ev.status };
+          providerError = ev;
+          if (ev.usage) Object.assign(roundUsage, ev.usage);
           break;
         } else if (ev.type === 'done') {
           // The provider's own token accounting, when it reports any. The
           // generator finishes right after this, ending the for-await
           // naturally -- `done` needs no control-flow handling.
+          providerContent = ev.providerContent;
           if (ev.usage) {
-            roundUsage.inputTokens = ev.usage.inputTokens;
-            roundUsage.outputTokens = ev.usage.outputTokens;
+            Object.assign(roundUsage, ev.usage);
           }
         }
       }
@@ -267,16 +292,27 @@ async function runTurnBody(
       text: accumulatedText,
       toolCalls: toolCallParts.length,
       usage: roundUsage,
-      error: providerError ? { type: 'provider_error', message: providerError.message } : undefined,
+      error: providerError ? { type: providerError.code ?? 'provider_error', message: providerError.message } : undefined,
     });
 
-    if (providerError) {
-      await appendEmit(deps, 'error', { message: providerError.message, status: providerError.status });
-      await appendEmit(deps, 'turn-end', null);
-      return { type: 'provider_error', message: providerError.message };
-    }
-
     if (accumulatedText.length > 0) roundTexts.push(accumulatedText);
+
+    if (providerError) {
+      const { message, status, code, category } = providerError;
+      // The user has read a cut-off answer, so the conversation remembers it:
+      // "go on" has to mean something on the next turn.
+      if (TRUNCATED.has(code) && roundTexts.length > 0) {
+        await appendEmit(deps, 'message', { role: 'assistant', text: roundTexts.join('\n\n') });
+      }
+      await appendEmit(deps, 'error', {
+        message,
+        status,
+        ...(code !== undefined && { code }),
+        ...(category !== undefined && { category }),
+      });
+      await appendEmit(deps, 'turn-end', null);
+      return { type: code ?? 'provider_error', message };
+    }
 
     if (toolCallParts.length === 0) {
       // Clean finish: no pending tool calls, stream ended -- persist the
@@ -289,7 +325,12 @@ async function runTurnBody(
 
     // Tool calls happened this round: extend the in-memory conversation
     // for the next provider call and loop.
-    turnMessages.push({ role: 'assistant', content: accumulatedText, toolCalls: toolCallParts });
+    turnMessages.push({
+      role: 'assistant',
+      content: accumulatedText,
+      toolCalls: toolCallParts,
+      ...(providerContent && { providerContent }),
+    });
     turnMessages.push(...toolResultMessages);
   }
 }

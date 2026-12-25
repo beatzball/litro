@@ -1,6 +1,6 @@
 {
   "name": "playground-fast",
-  "version": "0.0.28",
+  "version": "0.0.29",
   "private": true,
   "description": "Litro playground — FAST Element adapter test app",
   "type": "module",
@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "nitropack": "^2.13.4",
-    "vite": "^8.1.6",
+    "vite": "^8.3.7",
     "typescript": "^5.7.3"
   }
 }

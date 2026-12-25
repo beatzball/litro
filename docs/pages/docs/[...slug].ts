@@ -16,7 +16,7 @@ import { buildSeoHead, buildJsonLd } from '@beatzball/litro-docs-ui/src/seo.js';
 import '@beatzball/litro-docs-ui/src/components/starlight-page.js';
 
 export interface DocPageData {
-  doc: Post;
+  doc: Pick<Post, 'title'>;
   body: string;
   toc: Array<{ depth: number; text: string; slug: string }>;
   sidebar: typeof siteConfig.sidebar;
@@ -86,7 +86,7 @@ export const pageData = definePageData(async (event) => {
   });
 
   return {
-    doc,
+    doc: { title: doc.title },
     body,
     toc,
     sidebar: siteConfig.sidebar,

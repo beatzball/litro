@@ -1,5 +1,12 @@
 # create-litro
 
+## 0.15.7
+
+### Patch Changes
+
+- 3681ca1: New apps require Vite 8.3.7 or newer, which fixes a remote code execution problem in the dev server (GHSA-p4f5-76q4-ffq7).
+- ee47266: New projects ignore `.netlify/` and `.vercel/`, where builds for those hosts now go.
+
 ## 0.15.6
 
 ### Patch Changes

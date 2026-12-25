@@ -91,6 +91,7 @@ For custom setups, point your `og:image` meta tag to `/__og/{path}.png` (use `/_
 - **SSG mode**: The `ogPrerenderHook` adds `/__og/*.png` routes to the prerender set. Additionally, each page response includes an `x-nitro-prerender` header hinting its OG counterpart, so pages discovered by `crawlLinks` also get their OG images prerendered.
 - **SSR mode**: The handler generates images on-demand at request time with aggressive caching (`Cache-Control: public, max-age=86400, s-maxage=604800`).
 - **Image generation**: Uses [Satori](https://github.com/vercel/satori) (HTML/CSS to SVG) and [@resvg/resvg-js](https://github.com/nicolo-ribaudo/resvg-js) (SVG to PNG). The default template renders a dark card (1200x630) with the page title, description, and a fire-palette accent gradient.
+- **Fonts**: All text in a template is drawn with the font you pass (`font`), or the bundled Mona Sans Bold. Fonts installed on the machine are not used, with one exception: an SVG image inside the card that has a `<text>` element. Then the installed fonts are loaded for each image, which is slow, and the result depends on the machine. Convert the text in such a logo to paths.
 
 ## Configuration
 
