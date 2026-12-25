@@ -1,5 +1,48 @@
 # @beatzball/litro-agent
 
+## 0.8.0
+
+### Minor Changes
+
+- 58e9a63: The Anthropic provider now uses prompt caching, so the instructions, tools and earlier messages that every call resends are billed at the cached rate when Claude has seen them recently. Set `cache: false` to turn it off, for example for an endpoint that rejects `cache_control`.
+
+  Token usage now has `cacheReadTokens` and `cacheWriteTokens`, and spans have `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_creation.input_tokens`. `inputTokens` counts the whole prompt, cached tokens included.
+
+- e681dc3: The Anthropic provider now reads why an answer stopped.
+
+  - A tool no longer runs from an answer that was refused or cut off. Tool calls start when the answer ends with a request to run them, not while it is still streaming.
+  - A refusal, a cut-off answer, a dropped connection or an unknown stop reason ends the turn with an `error` event that carries a `code`: `refusal`, `max_tokens`, `context_window`, `incomplete` or `unexpected_stop`. Before, most of these ended the turn as if it had succeeded.
+  - A refused turn is left out of later requests, and so is an assistant message with no text. Text that was cut off stays in the conversation.
+  - Claude's thinking blocks go back unchanged with the tool results of the same turn. They are never stored, streamed or traced.
+  - `maxTokens` defaults to 16000 instead of 4096, because current Claude models count thinking toward it.
+
+  `ProviderErrorCode` and `ProviderUsage` are new exported types. The new fields on `ProviderEvent` and `ChatMessage` are optional, so a custom provider needs no change.
+
+- f3adb18: The OpenAI-compatible provider now reads why an answer stopped, as the Anthropic provider does.
+
+  - A tool no longer runs from an answer that was cut off (`length`) or stopped by a content filter (`content_filter`).
+  - These answers, a dropped connection and an unknown finish reason end the turn with an `error` event that carries a `code`. Before, most of them ended the turn as if it had succeeded.
+  - A `[DONE]` with no finish reason, and a tool call that ends with `stop`, still count as complete, because some servers send them.
+
+### Patch Changes
+
+- 85785b3: The README sample uses a current Claude model, `claude-sonnet-5-6`. Comments no longer say that the default session store syncs every event to the disk; it does not, and its behavior has not changed.
+- 5d775e2: A turn in a long session starts faster. The runtime now reads only the messages of the session log, not every text delta and rendered card. In a 500-turn session the read is about 14 times faster with the SQLite store, where it blocks the server, and about 4 times faster with the file store.
+
+  `SessionStore.read` takes an optional third argument, `{ kinds }`. A custom store that ignores it keeps working, and stored sessions need no change.
+
+- Updated dependencies [6115f19]
+- Updated dependencies [9db0ba5]
+- Updated dependencies [4c6fe2a]
+- Updated dependencies [1058272]
+- Updated dependencies [c27b7d5]
+- Updated dependencies [a864eac]
+- Updated dependencies [a87cbe1]
+- Updated dependencies [8afc2c1]
+- Updated dependencies [7eb8134]
+- Updated dependencies [d5f4100]
+  - @beatzball/litro@0.19.0
+
 ## 0.7.5
 
 ### Patch Changes
