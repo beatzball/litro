@@ -23,7 +23,7 @@
  */
 
 import { Elena } from '@elenajs/core';
-import { getServerData } from '../../../runtime/page-data.js';
+import { getServerData, isServerPage, serverDataFailed } from '../../../runtime/page-data.js';
 import type { LitroLocation } from '@beatzball/litro-router';
 
 export interface LitroPageInterface {
@@ -38,6 +38,22 @@ export class LitroPage extends Elena(HTMLElement) implements LitroPageInterface 
 
   serverData: unknown = null;
   loading = false;
+
+  /**
+   * Whether the router keeps this page's server-rendered element on a first
+   * load. An Elena page must not simply be told to render again: a second
+   * render rewrites the light DOM of the components inside it, and a layout
+   * component loses its content. So a page with its own `onBeforeEnter()` is
+   * replaced instead. Such a page can set `static keepServerPage = true` when
+   * everything it sets is listed in `static props`.
+   */
+  static get keepServerPage(): boolean {
+    return this.prototype.onBeforeEnter === LitroPage.prototype.onBeforeEnter;
+  }
+  static set keepServerPage(value: boolean) {
+    // Some builds turn a static field into an assignment, which ends up here.
+    Object.defineProperty(this, 'keepServerPage', { value, writable: true, configurable: true });
+  }
 
   constructor() {
     super();
@@ -71,12 +87,15 @@ export class LitroPage extends Elena(HTMLElement) implements LitroPageInterface 
 
   async onBeforeEnter(location: LitroLocation): Promise<void> {
     const initial = getServerData();
+    // The same three cases as the Lit page: see runtime/LitroPage.ts.
+    const kept = isServerPage(this);
     if (initial !== null) {
-      this.serverData = initial;
+      if (!kept || this.serverData === null) this.serverData = initial;
       return;
     }
+    if (kept && this.fetchData === LitroPage.prototype.fetchData && !serverDataFailed()) return;
 
-    this.loading = true;
+    this.loading = !kept;
     try {
       this.serverData = await this.fetchData(location);
     } finally {

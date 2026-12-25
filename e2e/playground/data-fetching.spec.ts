@@ -11,10 +11,7 @@ test('server data is visible in SSR output (curl test)', async ({ request }) => 
 
 test('home page displays server data after hydration', async ({ page }) => {
   await page.goto('/');
-  // Wait for Lit hydration to complete. Use :not([hidden]) to target the
-  // visible element — the router's pre-render swap briefly creates a hidden
-  // duplicate alongside the SSR'd original before swapping.
-  await page.waitForSelector('page-home:not([hidden])');
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
   await expect(page.locator('page-home:not([hidden])')).toContainText('Hello');
 });
 

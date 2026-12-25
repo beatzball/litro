@@ -61,12 +61,8 @@ test.describe('server actions — no-JS form posts (PRG)', () => {
 test.describe('server actions — enhanced form posts', () => {
   test('validation error surfaces via litro:action-error without navigation', async ({ page }) => {
     await page.goto('/forms');
-    // The router's initial resolve mounts a second (hidden) page-forms
-    // alongside the SSR'd one to avoid a FOUC swap (see LitroOutlet.ts /
-    // litro-router's _resolve()); wait for the atomic swap to settle before
-    // interacting, matching the convention in server-actions.spec.ts.
     await page.waitForSelector('page-forms:not([hidden])');
-    // Router "swap complete" marker — before it, clicks can land on the dead
+    // Router "page is live" marker — before it, clicks can land on the dead
     // SSR'd shell. Same convention as server-actions.spec.ts.
     await page.waitForSelector('litro-outlet[data-litro-settled]');
     await page.locator('#gb-submit').click();
@@ -78,7 +74,7 @@ test.describe('server actions — enhanced form posts', () => {
   test('success surfaces via litro:action-success detail', async ({ page }) => {
     await page.goto('/forms');
     await page.waitForSelector('page-forms:not([hidden])');
-    // Router "swap complete" marker (see the validation test above).
+    // Router "page is live" marker (see the validation test above).
     await page.waitForSelector('litro-outlet[data-litro-settled]');
     await page.fill('#gb-name', 'Enhanced');
     await page.fill('#gb-message', 'enhanced hello');

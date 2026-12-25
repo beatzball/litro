@@ -32,6 +32,7 @@ import {
   DEV_CONTENT_RELOAD_SCRIPT,
   scriptTag,
 } from './shell-scripts.js';
+import { DATA_FAILED_ATTRIBUTE } from './page-data.js';
 
 /**
  * A single skip link rendered at the top of the document body, inside the
@@ -72,6 +73,11 @@ export interface ShellOptions {
    * without an extra round-trip.
    */
   serverDataJson?: string;
+  /**
+   * True when the page's fetcher ran, or should have, and its data is not in
+   * `serverDataJson`. The client then fetches the data itself.
+   */
+  serverDataFailed?: boolean;
   /**
    * URL for the client-side app bundle `<script type="module">` tag.
    *
@@ -257,7 +263,7 @@ export function buildShell(
   ${scriptTag(SKIP_LINK_SCRIPT, { filesUrl, defer: true })}
 </head>
 <body${bodyAttrs}>${skipLinksHtml}
-<litro-outlet id="_litro_main" tabindex="-1">
+<litro-outlet id="_litro_main" tabindex="-1"${options?.serverDataFailed ? ` ${DATA_FAILED_ATTRIBUTE}` : ''}>
 `;
 
   // Per-page synchronous body script. Emitted BEFORE the app-bundle script so

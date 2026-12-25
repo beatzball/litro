@@ -43,7 +43,7 @@ export class LitroOutlet extends FASTElement {
       // Mount the router after the element is connected to the DOM.
       // Dynamic import keeps litro-router out of server bundles.
       void import('@beatzball/litro-router').then(({ LitroRouter }) => {
-        this.router = new LitroRouter(this);
+        this.router = new LitroRouter(this, { keepServerPage: true });
         this.router.setRoutes(this._routes);
       });
     }

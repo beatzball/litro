@@ -87,7 +87,7 @@ test('search page returns 200', async ({ request }) => {
 // look for.
 test('the home page header offers a search control', async ({ page }) => {
   await page.goto('/');
-  // After hydration the control is live. Wait for the router's post-swap
+  // After hydration the control is live. Wait for the router's page-is-live
   // marker (client entry booted) first.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   const control = page
@@ -113,7 +113,7 @@ test('Cmd+K opens search modal', async ({ page }) => {
   // Wait for the modal to be appended to body by app.ts
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');
@@ -125,7 +125,7 @@ test('Escape closes search modal', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');
@@ -138,7 +138,7 @@ test('the header search control opens the search modal', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.getByRole('button', { name: 'Search documentation' }).first().click();
@@ -149,7 +149,7 @@ test('/ shortcut opens modal when not in an input', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('/');
@@ -164,7 +164,7 @@ test('typing in modal shows autosuggest results', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');
@@ -181,7 +181,7 @@ test('arrow keys navigate results in modal', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');
@@ -200,7 +200,7 @@ test('Enter on result navigates away', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');
@@ -225,7 +225,7 @@ test('search modal has correct ARIA attributes', async ({ page }) => {
   await page.goto('/');
   await page.waitForSelector('search-modal', { state: 'attached' });
   // Attached does not mean upgraded with keyboard/click listeners wired. The
-  // router's post-swap marker fires after the client entry has booted (all
+  // router's page-is-live marker fires after the client entry has booted (all
   // statically-imported components upgraded) — wait for it before interacting.
   await page.waitForSelector('litro-outlet[data-litro-settled]');
   await page.keyboard.press('Meta+k');

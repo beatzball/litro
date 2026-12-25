@@ -54,8 +54,8 @@ function playCalls(page: Page): Promise<number> {
 }
 
 /**
- * Open the harness and return the live page element, once the router has
- * swapped it in (TEST-001).
+ * Open the harness and return the page element, once the router says that it
+ * is live (TEST-001).
  *
  * The motion preference is set here, before the navigation, rather than with
  * `test.use({ reducedMotion })`. The component reads `matchMedia` on its first
@@ -133,8 +133,8 @@ test('with no sources there is a poster and no button', async ({ page }) => {
 
 test.describe('with motion allowed', () => {
   /**
-   * ONCE, not twice. On a first load the server's HTML hydrates and then the
-   * router builds a fresh page element and swaps it in, dropping the hydrated
+   * ONCE, not twice. When the router cannot keep the server's page element on
+   * a first load, it builds a fresh one and swaps it in, dropping the hydrated
    * one. Both copies used to autostart, so the clip — the heaviest file on a
    * landing page — was fetched twice and the first copy thrown away. An
    * assertion of "more than zero" is what let that through, so this counts.

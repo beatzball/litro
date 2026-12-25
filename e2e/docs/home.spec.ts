@@ -493,8 +493,7 @@ test('the install command says Copied when the clipboard allows it', async ({
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  // The router swaps in a client element rather than hydrating in place, so
-  // the visible server HTML has no handlers until it settles (TEST-001).
+  // The visible server HTML has no handlers until the page settles (TEST-001).
   await page.waitForSelector('litro-outlet[data-litro-settled]');
 
   const button = page.locator('litro-install-command').first().locator('button');

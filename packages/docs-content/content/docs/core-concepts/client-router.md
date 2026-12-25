@@ -47,6 +47,27 @@ export class BlogSlugPage extends LitroPage {
 }
 ```
 
+## The First Load
+
+On the first load the page is already in the document: the server rendered it. The router keeps that element and makes it live. Text typed early, focus and open menus stay as they are. The router does not move the focus or announce the page, because the browser has just done both.
+
+`onBeforeEnter()` still runs, so the page can read its route parameters. It runs **after** the first render, not before it. On a later navigation the router creates a new element, calls `onBeforeEnter()`, and then swaps the element in.
+
+The router renders the page again, and swaps it in, when:
+
+- an element in the page renders something else in the browser than on the server. A console warning names the element.
+- the page is a FAST or Elena page with its own `onBeforeEnter()`. The router cannot make such a page render again safely, so a plain field set there would not show.
+- the page class says so:
+
+```ts
+export class ChartPage extends LitroPage {
+  // Always replace the server's element with a new one.
+  static keepServerPage = false;
+}
+```
+
+A page whose `onBeforeEnter()` sets only reactive fields (`@observable` in FAST, `static props` in Elena) can use `static keepServerPage = true`.
+
 ## Hash Navigation
 
 The router handles `popstate` events from fragment links (#hash). It automatically scrolls to the target heading after mount, traversing shadow DOM roots to find the element.

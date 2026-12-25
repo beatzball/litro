@@ -38,7 +38,7 @@
 
 import { LitElement, type CSSResultGroup } from 'lit';
 import { state } from 'lit/decorators.js';
-import { getServerData } from './page-data.js';
+import { getServerData, isServerPage, serverDataFailed } from './page-data.js';
 import { pageReset } from './page-reset.js';
 import type { LitroLocation } from '@beatzball/litro-router';
 
@@ -158,14 +158,21 @@ export const LitroPageMixin = <T extends Constructor>(Base: T): (new (...args: a
     async onBeforeEnter(location: LitroLocation): Promise<void> {
       // Attempt to read SSR-injected data first.
       const initial = getServerData();
+      const kept = isServerPage(this);
       if (initial !== null) {
-        this.serverData = initial;
+        // A page kept from the server has this data since connectedCallback().
+        // Setting an equal copy would only render everything again.
+        if (!kept || this.serverData === null) this.serverData = initial;
         return;
       }
+      if (kept && this.fetchData === LitroPageClass.prototype.fetchData && !serverDataFailed()) return;
 
-      // No SSR data available — this is a client-side navigation.
-      // Call the subclass hook to fetch data from an API route.
-      this.loading = true;
+      // No SSR data available. On a client-side navigation, call the subclass
+      // hook to fetch data from an API route. A page kept from the server
+      // does the same when it has a hook of its own, or when its fetcher
+      // failed on the server. It shows content already, so it does not
+      // switch to its loading state.
+      this.loading = !kept;
       try {
         this.serverData = await this.fetchData(location);
       } finally {

@@ -27,7 +27,9 @@ The `event` parameter is an H3 `H3Event`. You can read URL params, headers, cook
 1. The page handler calls `pageData.fetcher(event)` before rendering.
 2. The result is JSON-serialized and injected into the HTML as `<script type="application/json" id="__litro_data__">`.
 3. During SSR, the data is passed as a `.serverData` property on the component so `render()` sees the real data immediately.
-4. On the client, the router reads the JSON from the DOM on first load and sets `this.serverData` on the component instance before mounting.
+4. On the client, the page reads the JSON from the DOM on first load and sets `this.serverData` before it renders.
+
+If the fetcher failed on the server, the page has no JSON. It then calls `fetchData()` on first load. A page without `pageData` asks for nothing, unless it has a `fetchData()` of its own.
 
 ## Reading Server Data
 

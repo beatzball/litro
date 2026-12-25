@@ -639,3 +639,290 @@ describe('LitroRouter — trailing slash', () => {
     expect(outlet.firstElementChild?.tagName.toLowerCase()).toBe('rr-ts-root');
   });
 });
+
+// ---------------------------------------------------------------------------
+// The server-rendered page on a first load (issue 336)
+// ---------------------------------------------------------------------------
+
+describe('LitroRouter — keepServerPage', () => {
+  let outlet: HTMLElement;
+  let count = 0;
+
+  interface Hooks {
+    updateComplete?: Promise<boolean>;
+    requestUpdate?: () => void;
+    onBeforeEnter?: (loc: { params: Record<string, string | undefined> }) => Promise<void> | void;
+  }
+
+  /** Puts a server page with an input in the outlet, and returns its tag. */
+  function serverPage(tag = `keep-${++count}`): { tag: string; page: HTMLElement; input: HTMLInputElement } {
+    outlet.innerHTML = `\n<${tag}><h1>Server title</h1><input></${tag}>\n`;
+    const page = outlet.firstElementChild as HTMLElement;
+    return { tag, page, input: page.querySelector('input')! };
+  }
+  const define = (tag: string, hooks: Hooks = {}, statics: object = { keepServerPage: true }): (() => void) => () => {
+    if (customElements.get(tag)) return;
+    const c = class extends HTMLElement {};
+    Object.defineProperties(c.prototype, Object.getOwnPropertyDescriptors(hooks));
+    Object.assign(c, statics);
+    customElements.define(tag, c);
+  };
+  const settled = (): Promise<void> =>
+    vi.waitFor(() => {
+      if (!outlet.hasAttribute('data-litro-settled')) throw new Error('not settled');
+    });
+
+  // A router listens for popstate for good, so an old one would answer the
+  // navigations of a later test.
+  let listeners: AbortController;
+  beforeEach(() => {
+    listeners = new AbortController();
+    const add = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: EventListener, options?: object) =>
+      add(type, fn, { ...options, signal: listeners.signal })) as typeof window.addEventListener);
+    history.replaceState(null, '', '/');
+    scrollIntoViewTargets.length = 0;
+    outlet = document.createElement('div');
+    document.body.appendChild(outlet);
+  });
+  afterEach(() => {
+    listeners.abort();
+    vi.mocked(window.addEventListener).mockRestore();
+    outlet.remove();
+    document.querySelectorAll('#_litro_announce').forEach(e => e.remove());
+  });
+
+  it('keeps the element, its typed text and the focus, and announces nothing', async () => {
+    const { tag, page, input } = serverPage();
+    input.value = 'typed early';
+    input.focus();
+    const focusout = vi.fn();
+    outlet.addEventListener('focusout', focusout);
+    const children: number[] = [];
+    const observer = new MutationObserver(() => children.push(outlet.childElementCount));
+    observer.observe(outlet, { childList: true });
+
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([{ path: '/', component: tag, action: define(tag) }]);
+    await settled();
+    await new Promise(r => setTimeout(r, 20));
+
+    expect(outlet.firstElementChild).toBe(page);
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe('typed early');
+    expect(document.activeElement).toBe(input);
+    expect(focusout).not.toHaveBeenCalled();
+    expect(document.getElementById('_litro_announce')!.textContent).toBe('');
+    // Issue 237: there is never a second page next to the first.
+    expect(children).toEqual([]);
+    observer.disconnect();
+  });
+
+  it('is off by default', async () => {
+    const { tag, page } = serverPage();
+    new LitroRouter(outlet).setRoutes([{ path: '/', component: tag, action: define(tag) }]);
+    await settled();
+    expect(page.isConnected).toBe(false);
+  });
+
+  it('passes the route to onBeforeEnter, and settles only after it', async () => {
+    history.replaceState(null, '', '/post/hello');
+    const { tag, page } = serverPage();
+    const seen: unknown[] = [];
+    const hooks: Hooks = {
+      async onBeforeEnter(loc) {
+        await new Promise(r => setTimeout(r, 20));
+        seen.push(this, loc.params.slug, outlet.hasAttribute('data-litro-settled'));
+      },
+    };
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/post/:slug', component: tag, action: define(tag, hooks) },
+    ]);
+    await settled();
+    expect(seen).toEqual([page, 'hello', false]);
+  });
+
+  it('swaps when the outlet holds another page, a bare tag, or nothing', async () => {
+    for (const html of ['<other-page>404</other-page>', '<TAG></TAG>', '']) {
+      const tag = `keep-${++count}`;
+      outlet.removeAttribute('data-litro-settled');
+      outlet.innerHTML = html.replaceAll('TAG', tag);
+      const before = outlet.firstElementChild;
+      new LitroRouter(outlet, { keepServerPage: true }).setRoutes([{ path: '/', component: tag, action: define(tag) }]);
+      await settled();
+      expect(outlet.children).toHaveLength(1);
+      expect(outlet.firstElementChild!.localName).toBe(tag);
+      expect(outlet.firstElementChild).not.toBe(before);
+      expect(document.activeElement).toBe(outlet);
+      (document.activeElement as HTMLElement).blur();
+    }
+  });
+
+  it('renders again after the hook, which may set a plain field', async () => {
+    const { tag, page } = serverPage();
+    const calls: string[] = [];
+    const hooks: Hooks = {
+      onBeforeEnter: () => void calls.push('hook'),
+      requestUpdate: () => void calls.push('update'),
+    };
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, hooks, {}) },
+    ]);
+    await settled();
+    expect(outlet.firstElementChild).toBe(page);
+    expect(calls).toEqual(['hook', 'update']);
+  });
+
+  it('does not make a page render again when the class says it shows its own changes', async () => {
+    const { tag, page } = serverPage();
+    const requestUpdate = vi.fn();
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, { onBeforeEnter() {}, requestUpdate }) },
+    ]);
+    await settled();
+    expect(outlet.firstElementChild).toBe(page);
+    expect(requestUpdate).not.toHaveBeenCalled();
+  });
+
+  it('swaps for a page with a hook that cannot render again', async () => {
+    const { tag, page } = serverPage();
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, { onBeforeEnter() {} }, {}) },
+    ]);
+    await settled();
+    expect(page.isConnected).toBe(false);
+  });
+
+  it('swaps for a page class that opts out', async () => {
+    const { tag, page } = serverPage();
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, {}, { keepServerPage: false }) },
+    ]);
+    await settled();
+    expect(page.isConnected).toBe(false);
+  });
+
+  it('renders the page again when it, or an element inside it, cannot hydrate', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const broken = (): Hooks => {
+      const failure = Promise.reject(new Error('mismatch'));
+      failure.catch(() => {});
+      return { updateComplete: failure };
+    };
+    for (const where of ['page', 'child']) {
+      warn.mockClear();
+      outlet.removeAttribute('data-litro-settled');
+      const { tag, page } = serverPage();
+      const child = `keep-child-${count}`;
+      // The child sits in a shadow root, as a nested component does.
+      page.attachShadow({ mode: 'open' }).innerHTML = `<section><${child}></${child}></section>`;
+      const entered: Element[] = [];
+      const action = (): void => {
+        define(child, where === 'child' ? broken() : {})();
+        define(tag, {
+          ...(where === 'page' ? broken() : {}),
+          onBeforeEnter() {
+            entered.push(this as unknown as Element);
+          },
+        })();
+      };
+      const router = new LitroRouter(outlet, { keepServerPage: true });
+      if (where === 'page') {
+        // The replacement renders: only the server's markup did not match.
+        const create = document.createElement.bind(document);
+        vi.spyOn(document, 'createElement').mockImplementation(((name: string) => {
+          const el = create(name);
+          if (name === tag) Object.defineProperty(el, 'updateComplete', { value: Promise.resolve(true) });
+          return el;
+        }) as typeof document.createElement);
+      }
+      router.setRoutes([{ path: '/', component: tag, action }]);
+      await settled();
+      vi.mocked(document.createElement).mockRestore?.();
+
+      expect(page.isConnected).toBe(false);
+      expect(outlet.firstElementChild!.localName).toBe(tag);
+      // The page data is still there for the replacement to read.
+      expect(entered).toEqual([outlet.firstElementChild]);
+      expect(warn.mock.calls[0]![0]).toContain(`<${where === 'page' ? tag : child}> could not take over`);
+    }
+    warn.mockRestore();
+  });
+
+  it('does not wait for a nested element that never finishes', async () => {
+    const { tag, page } = serverPage();
+    const child = `keep-slow-${count}`;
+    page.appendChild(document.createElement(child));
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      {
+        path: '/',
+        component: tag,
+        action: () => {
+          define(child, { updateComplete: new Promise<boolean>(() => {}) })();
+          define(tag)();
+        },
+      },
+    ]);
+    await settled();
+    expect(outlet.firstElementChild).toBe(page);
+  });
+
+  it('lets a navigation that starts before it settles win', async () => {
+    const { tag, page } = serverPage();
+    const next = `keep-next-${count}`;
+    let release!: () => void;
+    const gate = new Promise<void>(r => (release = r));
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, { onBeforeEnter: () => gate }) },
+      { path: '/next', component: next, action: define(next) },
+    ]);
+    await new Promise(r => setTimeout(r, 10));
+    LitroRouter.go('/next');
+    await settled();
+    release();
+    await new Promise(r => setTimeout(r, 20));
+    expect(page.isConnected).toBe(false);
+    expect(outlet.children).toHaveLength(1);
+    expect(outlet.firstElementChild!.localName).toBe(next);
+  });
+
+  it('swaps, focuses and announces on the next navigation, and does not keep that page', async () => {
+    const { tag, page } = serverPage();
+    const next = `keep-later-${count}`;
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag) },
+      { path: '/next', component: next, action: define(next) },
+    ]);
+    await settled();
+    LitroRouter.go('/next');
+    await vi.waitFor(() => expect(outlet.firstElementChild!.localName).toBe(next));
+    await vi.waitFor(() => expect(document.activeElement).toBe(outlet));
+    LitroRouter.go('/');
+    await vi.waitFor(() => expect(outlet.firstElementChild!.localName).toBe(tag));
+    expect(outlet.firstElementChild).not.toBe(page);
+  });
+
+  it('is live even when the page\'s own hook throws', async () => {
+    const { tag, page } = serverPage();
+    const errors: unknown[] = [];
+    const onError = (e: unknown): void => void errors.push(e);
+    process.on('unhandledRejection', onError);
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([
+      { path: '/', component: tag, action: define(tag, { onBeforeEnter: () => Promise.reject(new Error('mine')) }) },
+    ]);
+    await settled();
+    await new Promise(r => setTimeout(r, 10));
+    process.off('unhandledRejection', onError);
+    expect(outlet.firstElementChild).toBe(page);
+    expect(String(errors[0])).toContain('mine');
+  });
+
+  it('scrolls to a hash target inside a shadow root', async () => {
+    history.replaceState(null, '', '/#deep');
+    const { tag, page } = serverPage();
+    page.attachShadow({ mode: 'open' }).innerHTML = '<h2 id="deep">Deep</h2>';
+    new LitroRouter(outlet, { keepServerPage: true }).setRoutes([{ path: '/', component: tag, action: define(tag) }]);
+    await settled();
+    await new Promise(r => setTimeout(r, 0));
+    expect(scrollIntoViewTargets.map(e => e.id)).toEqual(['deep']);
+  });
+});

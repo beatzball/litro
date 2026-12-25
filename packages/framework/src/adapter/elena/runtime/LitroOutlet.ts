@@ -47,7 +47,7 @@ export class LitroOutlet extends Elena(HTMLElement) {
       // Mount the router after the element is connected to the DOM.
       // Dynamic import keeps litro-router out of server bundles.
       void import('@beatzball/litro-router').then(({ LitroRouter }) => {
-        this._router = new LitroRouter(this);
+        this._router = new LitroRouter(this, { keepServerPage: true });
         this._router.setRoutes(this._routes);
       });
     }

@@ -37,7 +37,8 @@ test('LitroLink click triggers SPA navigation', async ({ page }) => {
 
   // /blog has litro-link elements pointing to individual posts
   await page.goto('/blog');
-  await page.waitForSelector('page-blog:not([hidden])');
+  // Before this the link is a plain anchor, and a click loads the document.
+  await page.waitForSelector('litro-outlet[data-litro-settled]');
 
   // Click the first litro-link (e.g. /blog/hello-world)
   await page.click('litro-link[href="/blog/hello-world"]');

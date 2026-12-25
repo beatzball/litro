@@ -24,7 +24,7 @@ import {
   type Constructable,
   type PartialFASTElementDefinition,
 } from '@microsoft/fast-element';
-import { getServerData } from '../../../runtime/page-data.js';
+import { getServerData, isServerPage, serverDataFailed } from '../../../runtime/page-data.js';
 import { pageReset } from './page-reset.js';
 import type { LitroLocation } from '@beatzball/litro-router';
 
@@ -38,6 +38,21 @@ export interface LitroPageInterface {
 export class LitroPage extends FASTElement implements LitroPageInterface {
   @observable serverData: unknown = null;
   @observable loading = false;
+
+  /**
+   * Whether the router keeps this page's server-rendered element on a first
+   * load. FAST cannot be told to render again, so a page with its own
+   * `onBeforeEnter()` is replaced instead: a plain field set there would not
+   * show. Such a page can set `static keepServerPage = true` when everything
+   * it sets is `@observable`.
+   */
+  static get keepServerPage(): boolean {
+    return this.prototype.onBeforeEnter === LitroPage.prototype.onBeforeEnter;
+  }
+  static set keepServerPage(value: boolean) {
+    // Some builds turn a static field into an assignment, which ends up here.
+    Object.defineProperty(this, 'keepServerPage', { value, writable: true, configurable: true });
+  }
 
   /**
    * Define the element, with the shadow-root box model already in it.
@@ -97,12 +112,15 @@ export class LitroPage extends FASTElement implements LitroPageInterface {
 
   async onBeforeEnter(location: LitroLocation): Promise<void> {
     const initial = getServerData();
+    // The same three cases as the Lit page: see runtime/LitroPage.ts.
+    const kept = isServerPage(this);
     if (initial !== null) {
-      this.serverData = initial;
+      if (!kept || this.serverData === null) this.serverData = initial;
       return;
     }
+    if (kept && this.fetchData === LitroPage.prototype.fetchData && !serverDataFailed()) return;
 
-    this.loading = true;
+    this.loading = !kept;
     try {
       this.serverData = await this.fetchData(location);
     } finally {

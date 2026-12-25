@@ -18,6 +18,17 @@ pnpm update @beatzball/litro @beatzball/litro-router
 
 Full change lists live in each package's CHANGELOG on npm or in the repository.
 
+## litro 0.19.0
+
+### The first load keeps the server's page (issue 336)
+
+The router used to render the first page a second time and throw the server's copy away, with anything the reader had typed in it. It now keeps the server's element. This is on for every app, and most need no change. Check two things:
+
+- `onBeforeEnter()` runs **after** the first render on a first load. On Lit the page renders again after it, so a route parameter kept in a plain field still shows. A FAST or Elena page with its own `onBeforeEnter()` is replaced, as before.
+- `firstUpdated()` and `connectedCallback()` run once for the page, not twice, and `onBeforeEnter()` has not run yet when they do. Code in them that needs a route parameter belongs in `onBeforeEnter()`.
+
+To get the old behavior for one page, set `static keepServerPage = false` on its class. See [The First Load](/docs/core-concepts/client-router#the-first-load).
+
 ## litro 0.18.0
 
 ### The client entry is no longer cached forever (issue 253)
@@ -153,7 +164,7 @@ That file swap is the whole migration. Notes:
 
 ### `data-litro-settled` — knowing when the page is interactive
 
-`@beatzball/litro-router` 0.2.0 marks the outlet element with a `data-litro-settled` attribute once the initial SSR-to-client swap completes. Before that moment, the visible content is the server-rendered shell, whose event handlers are not wired yet.
+`@beatzball/litro-router` 0.2.0 marks the outlet element with a `data-litro-settled` attribute once the page on screen is live. Before that moment, the visible content is the server-rendered shell, whose event handlers are not wired yet.
 
 This is additive — nothing existing changes — but it closes a real gap if you run browser tests or defer interactions until the page is live:
 
