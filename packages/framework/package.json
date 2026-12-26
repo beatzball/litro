@@ -209,11 +209,11 @@
     "remark-gfm": "^4.0.0",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.1",
-    "rolldown": "^1.2.19",
+    "rolldown": "^1.6.0",
     "satori": "^0.33.5",
     "seroval": "^1.6.11",
     "unified": "^11.0.5",
-    "vite": "^8.3.7"
+    "vite": "^8.4.6"
   },
   "devDependencies": {
     "@elenajs/core": "1.0.0",
