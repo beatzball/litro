@@ -1,5 +1,5 @@
 import type { Post } from 'litro:content';
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import { previewPosts } from './preview.js';
 
 export interface SearchResult {

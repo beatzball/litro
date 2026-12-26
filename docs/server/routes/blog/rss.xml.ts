@@ -1,4 +1,4 @@
-import { defineEventHandler, setResponseHeader } from 'h3';
+import { defineEventHandler, setResponseHeader } from 'nitro/h3';
 import { getPosts } from 'litro:content';
 
 const SITE_URL = (process.env.SITE_URL ?? 'https://litro.dev').replace(/\/$/, '');

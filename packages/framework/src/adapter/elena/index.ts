@@ -17,6 +17,7 @@
  *   - Smaller HTML payloads, no DSD parsing cost
  */
 
+import { fileURLToPath } from 'node:url';
 import type { FrameworkAdapter } from '../types.js';
 
 /**
@@ -246,6 +247,10 @@ export const elenaAdapter: FrameworkAdapter = {
     // @elenajs/core is tiny (2.9kB) and has no Node-specific issues.
     // No decorator config needed — Elena uses static props, not decorators.
     return {};
+  },
+
+  serverPolyfills() {
+    return [fileURLToPath(new URL('./ssr-shim.js', import.meta.url))];
   },
 
   manifestPreamble() {

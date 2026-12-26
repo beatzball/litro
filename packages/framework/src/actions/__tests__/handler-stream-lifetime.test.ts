@@ -6,7 +6,7 @@
 import { createServer, request, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, createRouter, toNodeListener, toWebHandler } from 'h3';
+import { createApp, createRouter, toNodeListener, toWebHandler } from 'nitro/h3';
 import { createActionHandler } from '../handler.js';
 import { hashActionId } from '../hash.js';
 import { createStreamDecoder, serializeValue } from '../serialize.js';

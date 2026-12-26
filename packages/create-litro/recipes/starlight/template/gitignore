@@ -7,6 +7,7 @@ dist/
 .nitro/
 .netlify/
 .vercel/
+.wrangler/
 
 # Generated on every build. The whole stubs directory is ignored, not named
 # files: the scanners also emit litro-content.js, action-*.ts and agent-*.ts,

@@ -8,7 +8,7 @@
  *
  *   const mode = process.env.LITRO_MODE ?? 'server'; // 'static' | 'server'
  *
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     ...(mode === 'static' ? ssgPreset() : ssrPreset()),
  *     // ... rest of config
  *   });
@@ -30,28 +30,30 @@
  *
  * SSR preset notes:
  *   - `preset` defaults to 'node-server' but can be overridden for edge
- *     targets: ssrPreset('cloudflare-pages'), ssrPreset('vercel-edge'), etc.
+ *     targets: ssrPreset('cloudflare-pages'), ssrPreset('vercel'), etc.
  *   - All Nitro deployment adapters are supported — no custom adapters needed.
  *   - The build goes to `dist/server`, except on Vercel and Netlify, which read
  *     it from folders of their own. See `output-dirs.ts`. An app that sets its
  *     own `modules` must keep the ones a preset returns.
  */
 
-import type { NitroConfig } from 'nitropack';
+import type { NitroConfig } from 'nitro/types';
 import { staticSiteModule } from '../plugins/ssg.js';
 import { outputDirsModule } from './output-dirs.js';
+import { legacyDecorators } from './decorators.js';
 
 /**
  * Returns Nitro config for static site generation (SSG) mode.
  *
- * Spread into defineNitroConfig() when LITRO_MODE=static:
- *   export default defineNitroConfig({ ...ssgPreset(), ...rest })
+ * Spread into defineConfig() when LITRO_MODE=static:
+ *   export default defineConfig({ ...ssgPreset(), ...rest })
  */
 export function ssgPreset(): Partial<NitroConfig> {
   const output = { dir: 'dist/static', publicDir: 'dist/static' };
   return {
     preset: 'static',
     output,
+    ...legacyDecorators,
     modules: [outputDirsModule(output, 'static'), staticSiteModule],
     prerender: {
       // crawlLinks discovers <a href> links in prerendered HTML output.
@@ -69,7 +71,7 @@ export function ssgPreset(): Partial<NitroConfig> {
     },
 
     // Enables Nitro's AsyncLocalStorage-based event context so in-process
-    // defineAction calls can resolve the current H3Event via useEvent().
+    // defineAction calls can resolve the current H3Event.
     experimental: {
       asyncContext: true,
     },
@@ -80,22 +82,23 @@ export function ssgPreset(): Partial<NitroConfig> {
  * Returns Nitro config for server-side rendering (SSR) mode.
  *
  * @param preset  Nitro deployment preset. Defaults to 'node-server'.
- *                Other valid values: 'cloudflare-pages', 'vercel-edge',
- *                'netlify', 'deno-deploy', 'aws-lambda', etc.
+ *                Other valid values: 'cloudflare-pages', 'vercel',
+ *                'netlify', 'deno-server', 'aws-lambda', etc.
  *                Full list: https://nitro.unjs.io/deploy
  *
- * Spread into defineNitroConfig() when LITRO_MODE=server (default):
- *   export default defineNitroConfig({ ...ssrPreset(), ...rest })
+ * Spread into defineConfig() when LITRO_MODE=server (default):
+ *   export default defineConfig({ ...ssrPreset(), ...rest })
  */
 export function ssrPreset(preset = 'node-server'): Partial<NitroConfig> {
   const output = { dir: 'dist/server' };
   return {
     preset,
     output,
+    ...legacyDecorators,
     modules: [outputDirsModule(output, 'server')],
 
     // Enables Nitro's AsyncLocalStorage-based event context so in-process
-    // defineAction calls can resolve the current H3Event via useEvent().
+    // defineAction calls can resolve the current H3Event.
     experimental: {
       asyncContext: true,
     },

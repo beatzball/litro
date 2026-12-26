@@ -56,8 +56,8 @@ export class CoderPage extends LitElement {
         headers: { 'x-litro-agent': '1', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       });
       if (!response.ok) {
-        const error = await response.json() as { statusMessage?: string };
-        throw new Error(error.statusMessage ?? 'Sign in failed. Check the access token and server configuration.');
+        const error = await response.json() as { message?: string };
+        throw new Error(error.message ?? 'Sign in failed. Check the access token and server configuration.');
       }
       this.sessionId = (await response.json() as { sessionId: string }).sessionId;
       try { sessionStorage.setItem('litro-coder-session', this.sessionId); } catch { /* Storage unavailable. */ }

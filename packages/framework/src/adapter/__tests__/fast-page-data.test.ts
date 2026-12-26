@@ -13,7 +13,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApp, createRouter, getQuery, toNodeListener, type H3Event } from 'h3';
+import { createApp, createRouter, getQuery, toNodeListener, type H3Event } from 'nitro/h3';
 import { fastAdapter } from '../fast/index.js';
 import { createPageHandler } from '../../runtime/create-page-handler.js';
 import { definePageData } from '../../runtime/page-data.js';

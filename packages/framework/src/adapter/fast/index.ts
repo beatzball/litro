@@ -113,6 +113,10 @@ export const fastAdapter: FrameworkAdapter = {
     };
   },
 
+  serverPolyfills() {
+    return ['@microsoft/fast-ssr/install-dom-shim.js'];
+  },
+
   manifestPreamble() {
     // These imports MUST appear before any page module import in the manifest.
     // 1. DOM shim: provides globalThis.document etc. for @microsoft/fast-element

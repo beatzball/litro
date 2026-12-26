@@ -4,7 +4,7 @@ import { pageReset } from '@beatzball/litro/runtime/page-reset.js';
 
 /**
  * <litro-install-command command="npm install my-product">
- *   <span slot="note">Needs Node 20 or newer.</span>
+ *   <span slot="note">Needs Node 22.22 or newer.</span>
  * </litro-install-command>
  *
  * The install slab: a prompt, the command, and a labeled copy control, across

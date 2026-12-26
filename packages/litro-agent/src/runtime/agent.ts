@@ -9,7 +9,7 @@
  * disagree about which tools an agent has, or about where its instructions came
  * from.
  */
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import { AGENT_CONFIG } from '../index.js';
 import type { AgentConfig, AgentDefinition, ToolDefinition } from '../index.js';
 

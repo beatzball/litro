@@ -20,9 +20,11 @@
  * 3. When prerendering is over, `pagesPlugin` calls `reportPrerenderRoutes()`.
  */
 
-import type { Nitro } from 'nitropack';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Nitro } from 'nitro/types';
 import type { LitroRoute } from '../types/route.js';
-import { takePrerenderResult } from '../runtime/prerender-routes.js';
+import type { PrerenderResult } from '../runtime/prerender-routes.js';
 
 const STATIC_SITE = '__litroStaticSite';
 
@@ -36,6 +38,9 @@ export function staticSiteModule(nitro: Nitro): void {
     routes.add('/');
   });
 }
+
+/** The build and the prerenderer have the same `buildDir`. */
+const resultFile = (nitro: Nitro): string => join(nitro.options.buildDir, 'litro-prerender.json');
 
 function isStaticSite(nitro: Nitro): boolean {
   return (nitro.options as unknown as Record<string, unknown>)[STATIC_SITE] === true;
@@ -57,7 +62,12 @@ export function prerenderPagesStatement(
     const fields = `path: ${JSON.stringify(route.path)}, file: ${JSON.stringify(file)}`;
     return `  { ${fields}${hasParams ? `, module: _page${i}` : ''} },`;
   });
-  return `\nglobalThis.__litro_prerender_pages__ = [\n${entries.join('\n')}\n];\n`;
+  // A file left by a build that stopped would hide that no page was rendered.
+  rmSync(resultFile(nitro), { force: true });
+  return (
+    `\nglobalThis.__litro_prerender_pages__ = [\n${entries.join('\n')}\n];\n` +
+    `globalThis.__litro_prerender_result_file__ = ${JSON.stringify(resultFile(nitro))};\n`
+  );
 }
 
 /**
@@ -66,9 +76,15 @@ export function prerenderPagesStatement(
  */
 export function reportPrerenderRoutes(nitro: Nitro): void {
   if (nitro.options.dev || nitro.options.preset === 'nitro-prerender' || !isStaticSite(nitro)) return;
-  const result = takePrerenderResult();
-  if (result instanceof Error) {
-    throw new Error(`[litro:ssg] ${result.message}`, { cause: result.cause });
+  const file = resultFile(nitro);
+  let result: PrerenderResult | undefined;
+  if (existsSync(file)) {
+    result = JSON.parse(readFileSync(file, 'utf-8')) as PrerenderResult;
+    rmSync(file);
+  }
+  for (const warning of result?.warnings ?? []) console.warn(warning);
+  if (result?.error) {
+    throw new Error(`[litro:ssg] ${result.error.message}`, { cause: result.error.stack });
   }
   if (result === undefined) {
     nitro.logger.warn(

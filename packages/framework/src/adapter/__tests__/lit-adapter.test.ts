@@ -18,11 +18,12 @@ describe('litAdapter', () => {
     expect(litAdapter.vitePlugins()).toEqual([]);
   });
 
-  it('returns nitro config with Lit externals and esbuild options', () => {
+  it('returns nitro config that bundles Lit SSR and compiles legacy decorators', () => {
     const config = litAdapter.nitroConfig();
-    expect(config.externals?.inline).toContain('@lit-labs/ssr');
-    expect(config.externals?.inline).toContain('@lit-labs/ssr-client');
-    expect(config.esbuild?.options?.tsconfigRaw).toBeDefined();
+    expect(config.noExternals).toContain('@lit-labs/ssr');
+    expect(config.noExternals).toContain('@lit-labs/ssr-client');
+    expect(config.rolldownConfig?.transform?.decorator?.legacy).toBe(true);
+    expect(config.rolldownConfig?.transform?.assumptions?.setPublicClassFields).toBe(true);
   });
 });
 

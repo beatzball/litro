@@ -10,7 +10,7 @@
  * to keep that invariant in one place: append, await it, THEN emit the
  * event the store handed back (which carries the assigned `seq`).
  */
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import type { AgentConfig, ToolConfig, ToolDefinition } from '../index.js';
 import { TOOL_CONFIG } from '../index.js';
 import { toolInputJSONSchema } from './json-schema.js';

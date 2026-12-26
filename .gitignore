@@ -7,6 +7,7 @@ dist/
 .nitro/
 .netlify/
 .vercel/
+.wrangler/
 
 # Framework compiled output
 packages/*/dist/

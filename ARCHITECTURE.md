@@ -49,12 +49,12 @@ litro/                          <- Git repo root (pnpm workspace root)
                 |  (at project root, not in dist/)         |
                 |                                          |
                 |  Stage 1 -- Client (Vite)                |
-                |  app.ts -> Rollup tree-shake             |
+                |  app.ts -> Rolldown tree-shake           |
                 |         -> dist/client/app.js            |
                 |         -> dist/client/assets/...        |
                 |                                          |
                 |  Stage 2 -- Server (Nitro)               |
-                |  server/**  -> Rollup bundle             |
+                |  server/**  -> Rolldown bundle           |
                 |  + publicAssets: dist/client/             |
                 |         -> dist/server/server/index.mjs  |
                 |         -> dist/server/public/_litro/...  |
@@ -63,7 +63,7 @@ litro/                          <- Git repo root (pnpm workspace root)
 
 ### Why `publicAssets` and not `publicDir`
 
-Nitro's `publicDir` is silently ignored by edge adapters (Cloudflare, Vercel Edge). `publicAssets` is the only way to include Vite output in the deployment artifact for all targets. Note: `dir` is resolved relative to `srcDir`, not `rootDir`.
+Nitro's `publicDir` is silently ignored by edge adapters (Cloudflare, Vercel Edge). `publicAssets` is the only way to include Vite output in the deployment artifact for all targets. Note: `dir` is resolved relative to `rootDir`, the folder of `nitro.config.ts`.
 
 ---
 
@@ -120,12 +120,12 @@ import '@lit-labs/ssr-client/lit-element-hydrate-support.js'; // TOO LATE
 ## 6. Externals Inlining for Edge Adapters (Lit and FAST — handled by the framework)
 
 ```typescript
-externals: {
-  inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
-}
+noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
 ```
 
-Edge runtimes have no `node_modules` at runtime. `externals.inline` forces these packages into the server bundle. Elena does not use `@lit-labs/ssr` so this is not needed. Note: FAST packages (`@microsoft/fast-*`) must stay external (not inlined) to avoid dual-copy SSR issues.
+Edge runtimes have no `node_modules` at runtime. Nitro v3 puts every package in a production bundle, so this list only matters under `litro dev`. Elena does not use `@lit-labs/ssr` so it is not needed.
+
+**Load order.** The bundler does not keep the order of imports from different packages. A module that must run first, such as the DOM shim of FAST and Elena, is therefore listed by the adapter's `serverPolyfills()`. The page scanner puts it in Nitro's `polyfills` and gives it a file of its own.
 
 ---
 

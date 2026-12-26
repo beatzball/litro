@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset, ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
@@ -14,28 +14,27 @@ const mode = process.env.LITRO_MODE ?? 'server';
 // Tell the adapter resolver to use Elena.
 process.env.LITRO_ADAPTER = 'elena';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...(mode === 'static' ? ssgPreset() : ssrPreset()),
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: '/_litro/' },
-    { dir: '../public',      baseURL: '/',        maxAge: 0 },
+    { dir: 'dist/client', baseURL: '/_litro/' },
+    { dir: 'public',      baseURL: '/',        maxAge: 0 },
   ],
-
-  // Elena does not use legacy decorators — no special esbuild config needed.
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
     },
     {
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],
@@ -51,9 +50,14 @@ export default defineNitroConfig({
     },
   },
 
+  builder: 'rolldown',
+
   compatibilityDate: '2025-01-01',
 
   routeRules: {
+    '/__litro/action/**': {
+      headers: { 'cache-control': 'no-store' },
+    },
     // Only the hashed chunks are immutable. app.js keeps one name in every
     // build, so a browser must ask again each time; the page loads it as
     // app.js?v=<content hash>, which changes with each deploy.

@@ -20,20 +20,20 @@ Import the plugin, declare the two static route handlers (POST and GET share one
 
 ```ts
 import { resolve } from 'node:path';
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import agentsPlugin from '@beatzball/litro-agent/plugin';
 
-export default defineNitroConfig({
+export default defineConfig({
   handlers: [
     {
       route: '/__litro/agent/:agent/:session',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
     {
       route: '/__litro/agent/:agent/:session',
-      method: 'get',
+      method: 'GET',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
   ],
@@ -50,13 +50,13 @@ export default defineNitroConfig({
 });
 ```
 
-Both `handlers` entries must be declared statically. The dev server reads handler configuration before `build:before` fires, so a route pushed programmatically from the plugin would not appear during development. The plugin generates `server/stubs/agent-handler.ts` before Rollup compiles it; declaring the route statically ensures both the dev server and the production build see it. POST starts a turn; GET replays and live-tails one — they carry different methods but resolve to the same handler.
+Both `handlers` entries must be declared statically. The dev server reads handler configuration before `build:before` fires, so a route pushed programmatically from the plugin would not appear during development. The plugin generates `server/stubs/agent-handler.ts` before the server build compiles it; declaring the route statically ensures both the dev server and the production build see it. POST starts a turn; GET replays and live-tails one — they carry different methods but resolve to the same handler.
 
 The `/__litro/agent/**` route rule marks the session stream `cache-control: no-store`. The endpoint lives outside the `/_litro/` static-asset prefix, so no carve-out of the immutable-cache rule is needed.
 
 ### package.json
 
-Add the `"imports"` field so Node and Rollup can resolve the two package subpaths the generated handler stub imports:
+Add the `"imports"` field so Node and the bundler can resolve the two package subpaths the generated handler stub imports:
 
 ```json
 {
@@ -110,7 +110,7 @@ The scanner globs `agents/*/agent.ts`. A tool's name is its filename without ext
 ```ts
 import { defineAgent, defineAccess } from '@beatzball/litro-agent';
 import { openaiCompatible } from '@beatzball/litro-agent/providers/openai-compatible';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 
 export default defineAgent({
   model: openaiCompatible({ baseURL: process.env.LLM_URL!, model: 'qwen3' }),
@@ -340,7 +340,7 @@ export default defineAgentConfig({
 
 It creates its parent directory if it does not exist, so the path above works on a fresh clone even though `.litro/` is gitignored.
 
-**Requires Node 22.5+**, since `node:sqlite` does not exist before that. It lives behind its own subpath and is never in the package's default import graph, so Node 20 users are unaffected and keep the JSONL store. Node prints an `ExperimentalWarning` for `node:sqlite`; that is Node's notice, not this package's.
+It uses `node:sqlite`, which every Node version that Litro supports has. It lives behind its own subpath and is never in the package's default import graph. Node prints an `ExperimentalWarning` for `node:sqlite`; that is Node's notice, not this package's.
 
 What it gives you over the default:
 

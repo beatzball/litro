@@ -26,8 +26,8 @@ describe('elenaAdapter', () => {
 
   it('returns empty nitro config (no special requirements)', () => {
     const config = elenaAdapter.nitroConfig();
-    expect(config.externals).toBeUndefined();
-    expect(config.esbuild).toBeUndefined();
+    expect(config.noExternals).toBeUndefined();
+    expect(config.rolldownConfig).toBeUndefined();
   });
 
   it('provides a manifest preamble with ssr-shim import', () => {

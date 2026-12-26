@@ -32,7 +32,7 @@ vi.mock('litro:content', () => ({
   getPosts: vi.fn(),
 }));
 
-vi.mock('h3', () => ({
+vi.mock('nitro/h3', () => ({
   defineEventHandler: (fn: Function) => fn,
   setResponseHeader: vi.fn(),
 }));

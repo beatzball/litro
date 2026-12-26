@@ -10,7 +10,7 @@
  * and @rollup/plugin-node-resolve can find it as a fallback.
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, relative } from 'pathe';
@@ -95,12 +95,12 @@ export default async function contentPlugin(nitro: Nitro): Promise<void> {
 
   // Alias 'litro:content' → stub path in Rollup (via Nitro's alias option)
   if (!nitro.options.alias) {
-    (nitro.options as Record<string, unknown>).alias = {};
+    (nitro.options as unknown as Record<string, unknown>).alias = {};
   }
   (nitro.options.alias as Record<string, string>)['litro:content'] = stubPath;
 
   // Store contentDir and stubPath so other plugins (ssg.ts) can read them
-  const opts = nitro.options as Record<string, unknown>;
+  const opts = nitro.options as unknown as Record<string, unknown>;
   opts['__litroContentDir'] = contentDir;
   opts['__litroContentStub'] = stubPath;
 

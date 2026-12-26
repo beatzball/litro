@@ -2,7 +2,7 @@
  * Browser runtime for generated action stubs.
  *
  * BROWSER-SAFE: only imports serialize.ts (seroval, isomorphic) and error.ts
- * (pure). Never import hash.ts (node:crypto), define.ts (nitropack), or
+ * (pure). Never import hash.ts (node:crypto), define.ts (Nitro), or
  * anything else Node-only from here.
  */
 import { serializeValue, deserializeValue, createStreamDecoder } from './serialize.js';

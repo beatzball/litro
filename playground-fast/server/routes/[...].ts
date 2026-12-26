@@ -21,7 +21,7 @@
  *   client-side hydration.
  */
 
-import { defineEventHandler, setResponseHeader, setResponseStatus, getRequestURL } from 'h3';
+import { defineEventHandler, setResponseHeader, setResponseStatus, getRequestURL } from 'nitro/h3';
 import { createPageHandler } from '@beatzball/litro/runtime/create-page-handler.js';
 import { normalizePathname } from '@beatzball/litro';
 import type { LitroRoute } from '@beatzball/litro';

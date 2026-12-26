@@ -13,7 +13,7 @@ This site is a **static site** (SSG mode). Run `pnpm build` to pre-render every 
 
 ## Prerequisites
 
-You'll need **Node.js 20+** and a package manager (`pnpm`, `npm`, or `yarn`).
+You'll need **Node.js 22.22+** and a package manager (`pnpm`, `npm`, or `yarn`).
 
 ## Install Dependencies
 

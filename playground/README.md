@@ -78,7 +78,7 @@ flowchart LR
 
 ## Run code
 
-Use Node.js 22.12 or later and pnpm. From the repository root:
+Use Node.js 22.22 or later and pnpm. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile

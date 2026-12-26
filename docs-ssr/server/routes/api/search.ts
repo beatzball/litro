@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery } from 'h3';
+import { defineEventHandler, getQuery } from 'nitro/h3';
 import { searchContent } from '../../utils/search.js';
 import type { SearchOptions } from '../../utils/search.js';
 

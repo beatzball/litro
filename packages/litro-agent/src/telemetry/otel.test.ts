@@ -9,7 +9,7 @@ import { resolveTelemetry, GEN_AI } from './runtime.js';
  * `SpanStatusCode.ERROR = 2` value.
  *
  * `@opentelemetry/api` itself is deliberately NOT a devDependency: adding
- * it forced pnpm to re-resolve nitropack's `vite` peer across the
+ * it forced pnpm to re-resolve Nitro's `vite` peer across the
  * workspace lockfile, which is unrelated churn. The adapter is structurally
  * typed, so this fake exercises exactly the surface it depends on.
  */

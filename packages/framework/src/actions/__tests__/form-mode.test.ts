@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, createRouter, toNodeListener } from 'h3';
+import { createApp, createRouter, toNodeListener } from 'nitro/h3';
 import { createActionHandler, type ActionModuleEntry } from '../handler.js';
 import { defineAction } from '../define.js';
 import { hashActionId } from '../hash.js';

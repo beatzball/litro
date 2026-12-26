@@ -25,7 +25,7 @@ import {
   setResponseHeader,
   type H3Event,
   type EventHandler,
-} from 'h3';
+} from 'nitro/h3';
 import { deserializeValue, createStreamEncoder } from '@beatzball/litro/stream';
 import { runTurn, type TurnDeps } from './loop.js';
 import { fileSessionStore, validateSessionId } from '../sessions/file.js';
@@ -33,6 +33,7 @@ import type { AgentRuntimeConfig } from '../index.js';
 import { buildAgent } from './agent.js';
 import type { AgentManifestEntry, ResolvedAgent } from './agent.js';
 import { AgentError, errorPayload } from '../errors.js';
+import { isDevServer } from '../dev-server.js';
 import type { SessionEvent, SessionLease, SessionStore } from '../sessions/types.js';
 import { resolveTelemetry, type Telemetry } from '../telemetry/runtime.js';
 
@@ -41,12 +42,8 @@ import { resolveTelemetry, type Telemetry } from '../telemetry/runtime.js';
 // (`./agent.ts`).
 export type { AgentManifestEntry, ResolvedAgent } from './agent.js';
 
-function isDev(): boolean {
-  return (process as unknown as { dev?: boolean }).dev === true;
-}
-
 function sendError(event: H3Event, err: unknown): string {
-  const payload = errorPayload(err, isDev());
+  const payload = errorPayload(err, isDevServer());
   setResponseStatus(event, payload.status);
   setResponseHeader(event, 'content-type', 'application/json; charset=utf-8');
   return JSON.stringify(payload);
@@ -294,7 +291,7 @@ async function handlePost(
           tryEnqueue(textEncoder.encode(encoder.done()));
           tryClose();
         } catch (err) {
-          tryEnqueue(textEncoder.encode(encoder.error(errorPayload(err, isDev()))));
+          tryEnqueue(textEncoder.encode(encoder.error(errorPayload(err, isDevServer()))));
           tryClose();
         } finally {
           // Release the lock on EVERY path (success, thrown error) before
@@ -516,7 +513,7 @@ function handleGet(
           activeUnsub = undefined;
           if (!closed) {
             closed = true;
-            controller.enqueue(textEncoder.encode(encoder.error(errorPayload(err, isDev()))));
+            controller.enqueue(textEncoder.encode(encoder.error(errorPayload(err, isDevServer()))));
             controller.close();
           }
         }

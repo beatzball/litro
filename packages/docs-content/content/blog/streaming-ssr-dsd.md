@@ -1,6 +1,6 @@
 ---
 title: Streaming SSR with Declarative Shadow DOM — How It Works
-description: How Litro streams server-rendered Lit components to the browser using Declarative Shadow DOM, @lit-labs/ssr, and Nitro's sendStream(). What the wire format looks like, why it matters for Core Web Vitals, and how hydration works.
+description: How Litro streams server-rendered Lit components to the browser using Declarative Shadow DOM, @lit-labs/ssr, and a web stream. What the wire format looks like, why it matters for Core Web Vitals, and how hydration works.
 date: 2026-03-21
 tags: [ssr, streaming, declarative-shadow-dom, performance]
 ---
@@ -90,9 +90,9 @@ Litro's SSR pipeline for a page request:
    → AsyncIterable<string>          ← Lit: render() from @lit-labs/ssr
                                        FAST: @microsoft/fast-ssr templateRenderer
                                        Elena: direct instantiate + stringify
-6. iterableToReadable() wraps the iterable as a Node.js Readable
-7. PassThrough stream: shell.head | SSR output | shell.foot
-8. sendStream(event, combined) → HTTP chunked transfer encoding
+6. pageStream() wraps the iterable as a web ReadableStream
+7. One stream: shell.head | SSR output | shell.foot
+8. new Response(stream) → HTTP chunked transfer encoding
 ```
 
 The adapter contract is `renderPage(tag, serverData): AsyncIterable<string>`. For Lit (the default), the adapter calls `render()` from `@lit-labs/ssr` and yields the flattened chunks of the resulting `RenderResult`; the chunks include DSD templates for each Lit component in the tree. FAST and Elena adapters produce the same `AsyncIterable<string>` shape via different mechanisms — see `packages/framework/src/adapter/{lit,fast,elena}/index.ts` for the implementations.
@@ -186,24 +186,7 @@ Streaming SSR directly improves two Core Web Vitals metrics:
 
 ## Edge Adapter Note
 
-Litro's default stream plumbing uses `iterableToReadable()` (see `packages/framework/src/adapter/stream.ts`), which is a small wrapper around Node's `stream.Readable`. That doesn't run in Cloudflare Workers or other edge runtimes that lack Node stream APIs.
-
-For Cloudflare Workers, the adapter's `AsyncIterable<string>` output can be wrapped in a Web `ReadableStream` instead:
-
-```ts
-const ssrIterable = adapter.renderPage(tag, serverData);
-
-const stream = new ReadableStream({
-  async start(controller) {
-    for await (const chunk of ssrIterable) {
-      controller.enqueue(new TextEncoder().encode(chunk));
-    }
-    controller.close();
-  },
-});
-```
-
-Litro's Lit adapter already inlines `@lit-labs/ssr` and `@lit-labs/ssr-client` for every preset (see `litAdapter.nitroConfig()` in `packages/framework/src/adapter/lit/index.ts`), and the FAST adapter handles `@microsoft/fast-ssr` similarly — so for the supported adapters you don't need to add anything in `nitro.config.ts` for edge deployment to bundle them. The Elena adapter doesn't pull in either package and ships the smallest edge footprint of the three.
+Litro wraps the adapter's `AsyncIterable<string>` in a WHATWG `ReadableStream` and returns it as a `Response`. Every runtime that Nitro supports has both, so the same page handler runs on Node and on Cloudflare Workers. Before Litro 0.20 this was a Node.js stream, and an edge target needed a page handler of its own.
 
 ## What to Read Next
 

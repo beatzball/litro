@@ -32,7 +32,7 @@
  * layer, the handshake and the schemas; this module owns only the mapping from
  * a Litro tool to an MCP tool.
  */
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import { AgentError } from '../errors.js';
 import type { ResolvedAgent } from '../runtime/agent.js';
 import { runTool, type ToolCallOutcome } from '../runtime/tool-call.js';

@@ -225,7 +225,7 @@ export function renderDockerfile(): string {
 # The build context is this directory, so a platform that builds from a
 # subdirectory (Coolify: Base Directory) needs no extra path juggling.
 
-FROM node:22-slim AS builder
+FROM node:24-slim AS builder
 
 RUN corepack enable
 
@@ -308,6 +308,7 @@ export function renderDockerignore(): string {
 dist
 .output
 .nitro
+.wrangler
 routes.generated.ts
 server/stubs
 *.tsbuildinfo

@@ -3,7 +3,7 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { customElement } from 'lit/decorators.js';
 import { LitroPage, pageReset } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import { siteConfig } from '../../../server/starlight.config.js';
 import { extractHeadings, addHeadingIds } from '@beatzball/litro-docs-ui/src/extract-headings.js';
 import { applyHighlighting } from '@beatzball/litro-docs-ui/src/highlight.js';

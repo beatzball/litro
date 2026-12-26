@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import pagesPlugin from '@beatzball/litro/plugins';
 import contentPlugin from '@beatzball/litro/content/plugin';
@@ -7,36 +7,26 @@ import ogPlugin, { ogPrerenderHook } from '@beatzball/litro/plugins/og';
 import { ssrPreset } from '@beatzball/litro/config';
 import { CONTENT_DIR } from '@beatzball/litro-docs-content';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssrPreset(),
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client',                                      baseURL: '/_litro/' },
+    { dir: 'dist/client',                                      baseURL: '/_litro/' },
     // Reuse docs/ public directory — no duplicate static assets.
-    // Paths resolve relative to srcDir ('server'), so '../..' goes up to the repo root.
-    { dir: '../../docs/public',                                   baseURL: '/',                  maxAge: 0 },
+    // Paths resolve relative to the folder of this file.
+    { dir: '../docs/public',                                   baseURL: '/',                  maxAge: 0 },
     { dir: CONTENT_DIR,                                           baseURL: '/content/',          maxAge: 86400 },
-    { dir: '../node_modules/@shoelace-style/shoelace/dist/assets', baseURL: '/shoelace/assets/', maxAge: 604800 },
-    { dir: '../node_modules/@shoelace-style/shoelace/dist/themes', baseURL: '/shoelace/themes/', maxAge: 604800 },
+    { dir: 'node_modules/@shoelace-style/shoelace/dist/assets', baseURL: '/shoelace/assets/', maxAge: 604800 },
+    { dir: 'node_modules/@shoelace-style/shoelace/dist/themes', baseURL: '/shoelace/themes/', maxAge: 604800 },
   ],
 
-  externals: { inline: ['@lit-labs/ssr', '@lit-labs/ssr-client', '@beatzball/litro-docs-ui', 'satori'] },
-
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
+  noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client', '@beatzball/litro-docs-ui', 'satori'],
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -51,6 +41,8 @@ export default defineNitroConfig({
       await ogPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2025-01-01',
 

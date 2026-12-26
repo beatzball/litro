@@ -9,8 +9,8 @@ A workspace package whose files call `customElements.define()` (directly or
 through `@customElement`) lists those files in `"sideEffects"` in its
 `package.json`.
 
-**Why:** an import with no named bindings looks unused to Rollup, which builds
-the Nitro server bundle. Rollup drops it, the element never registers on the
+**Why:** an import with no named bindings looks unused to the bundler that
+builds the Nitro server. It drops the import, the element never registers on the
 server, and SSR prints a bare tag with no shadow DOM. No error is raised.
 
 **Check:** `packages/docs-ui/package.json` and `packages/framework/package.json`
@@ -21,7 +21,7 @@ both declare it. A bare, unrendered tag in server HTML is the symptom.
 In generated module code, such as an adapter's `manifestPreamble()`, write a
 side-effect import as a namespace import and assign it to `globalThis`.
 
-**Why:** Rollup removes a bare `import 'pkg/shim.js'` of an external package
+**Why:** the bundler removes a bare `import 'pkg/shim.js'` of an external package
 that does not declare `sideEffects`. The shim never runs. A namespace binding
 that is referenced cannot be proven unused.
 
@@ -36,20 +36,19 @@ that is referenced cannot be proven unused.
 **Check:** `manifestPreamble()` in `packages/framework/src/adapter/fast/index.ts`
 and in `packages/framework/src/adapter/elena/index.ts`.
 
-### BUILD-003 — Do not name a helper after an h3 auto-import
+### BUILD-003 — Import h3 functions by name, from `nitro/h3`
 
-In a module that reaches the Nitro server bundle, do not name a local function
-`sendStream`, `sendRedirect`, `readBody`, `getQuery`, `setCookie`, or any other
-h3 utility. This includes browser modules that SSR pages import.
+Every server file imports what it uses: `import { getQuery } from 'nitro/h3'`.
+Do not import from `h3`, and do not turn on Nitro's `imports` option.
 
-**Why:** Nitro auto-imports h3 utilities across the project. Its scanner does
-not always see a local declaration (an `async function*` was missed), so it
-injects `import { sendStream } from 'h3'` next to it. The build then fails with
-"the symbol has already been declared". `litro dev` and vitest do not show it.
+**Why:** Nitro v3 does not auto-import h3 functions, so a missing import fails
+when the route runs, not in the build. A project can also have two copies of
+h3, and an event from one does not work with the helpers of the other. (On
+Nitro v2 the auto-import added a second `sendStream` next to a local one and
+broke the build. That is gone.)
 
-**Check:** run a production build (`pnpm --filter <app> build`), not only dev
-and unit tests. `packages/litro-agent/src/client.ts` names its helper
-`postTurnStream` for this reason.
+**Check:** `git grep -n "from 'h3'"` finds only the benchmark servers that do
+not use Nitro.
 
 ### BUILD-004 — Never publish a `source` export condition
 
@@ -100,34 +99,30 @@ module graph.
 **Check:** `packages/docs-ui/src/route-meta.ts` and `packages/docs-ui/src/seo.ts`
 show the guard. Test such a change in `litro dev`, not only in a build.
 
-### BUILD-007 — A page's element imports survive only because the pages plugin runs
+### BUILD-007 — A module that must run first is a `serverPolyfills()` entry
 
-`pagesPlugin` marks the app's own modules as side-effectful for the Nitro
-server bundle. An app whose `nitro.config.ts` skips `pagesPlugin`, or a build
-path that composes the page manifest by hand, loses that and renders bare tags.
+An adapter names the modules that must run before all other server code in
+`serverPolyfills()`. Do not rely on the place of an import in
+`manifestPreamble()`, and do not remove the `loadFirst()` call from
+`pagesPlugin`.
 
-**Why:** Nitro sets Rollup's `treeshake.moduleSideEffects` to a function that
-answers `false` for every module outside its own runtime. A page's
-`import './components/litro-card.js'` binds no names, so Rollup deletes it, the
-element is never registered on the server, and SSR prints `<litro-card>` with
-no shadow root. The build exits 0. `litro dev` does not show it — dev serves
-live source and never runs Rollup.
+**Why:** Rolldown puts the imports of external packages at the top of the
+bundle, in the order in which the app's modules run. Pages run before the
+manifest that imports them, so `@elenajs/core` and the page base class loaded
+before the DOM shim, and `litro dev` stopped with "HTMLElement is not defined".
+In a production build Nitro also puts each npm package in one file, and that
+file imports its own dependencies first, so the FAST shim ran after
+`@microsoft/fast-element`. `loadFirst()` puts the module in Nitro's `polyfills`
+and in a file of its own.
 
-A dependency is not covered — it keeps its own `"sideEffects"` field
-(BUILD-001), which is how `packages/docs-ui` has always worked.
+A page's bare `import './components/litro-card.js'` needs no help: Nitro v3
+keeps the app's own modules. A dependency still needs its `"sideEffects"` field
+(BUILD-001), and a bare import of a VIRTUAL module is dropped, so import a name
+from it.
 
-**Check:** `packages/framework/src/plugins/side-effects.ts` and the call to it
-at the top of `pagesPlugin`. To test a built site, render from the bundle alone:
-
-```sh
-node --input-type=module -e "
-const m = await import('./<app>/.nitro/prerender/index.mjs');
-console.log(await (await m.localFetch('/')).text());
-"
-```
-
-A tag with no `<template shadowrootmode>` there is an unregistered element.
-`scripts/verify-scaffolded-apps.mjs` pins the rendered result.
+**Check:** `packages/framework/src/plugins/__tests__/pages-dev-reload.test.ts`,
+then start `litro dev` in `playground-elena` and `playground-fast`. A server
+that names `document` or `HTMLElement` when it starts points here.
 
 ### BUILD-008 — The framework's own elements are registered from `manifestPreamble()`
 
@@ -140,8 +135,7 @@ not in the server's custom element registry renders as a bare
 `<litro-link href="/docs">` with no shadow root, so the href sits on a custom
 element the browser will not follow and the link is unclickable text without
 JavaScript. The runtime barrel cannot fix it: it re-exports `LitroLink` as a
-NAME, and Rollup drops a re-export nothing uses (BUILD-007). `litro dev` never
-shows it, because dev serves live source and never runs Rollup.
+NAME, and the bundler drops a re-export nothing uses.
 
 `docs-ssr` was held up for a while by one bare side-effect import in
 `pages/index.ts`. The server is a single bundle, so that one line registered
@@ -230,7 +224,7 @@ with new benchmark results.
 
 No `/_litro/` `publicAssets` entry carries a `maxAge`. Nitro turns a `maxAge`
 into a synthesized `'/_litro/**'` immutable route rule
-(`nitropack/dist/core/index.mjs`). The Node server applies the more specific
+(in its `core`). The Node server applies the more specific
 `/_litro/app.js` rule first, but a static host preset writes every rule into
 its `_headers` file and the host picks, so app.js could be cached forever
 again. The explicit `routeRules` say everything that needs saying.

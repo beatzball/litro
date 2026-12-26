@@ -61,6 +61,12 @@ describe('ogPrerenderHook', () => {
 });
 
 describe('ogPlugin (build:before)', () => {
+  it('asks Nitro to copy the package with the font code, and keeps the app\'s own list', async () => {
+    const nitro = { options: { traceDeps: ['mine'] } } as any;
+    await ogPlugin(nitro);
+    expect(nitro.options.traceDeps).toEqual(['mine', 'harfbuzzjs*']);
+  });
+
   it('stores config on __litroOgConfig with defaults', async () => {
     const nitro = { options: {} } as any;
     await ogPlugin(nitro);

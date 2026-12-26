@@ -14,19 +14,19 @@ Inject Vite as middleware into Nitro's dev server (`server.middlewareMode: true`
 
 Use a single `#litro/page-manifest` virtual module with a catch-all handler rather than registering individual Nitro routes per page. Nitro's route registry is locked at build time and per-page routes cause problems on hot-reload. A physical stub fallback (`server/stubs/page-manifest.ts`) is written alongside the virtual module because `@rollup/plugin-node-resolve` intercepts `#` imports before Nitro's virtual plugin when the virtual module is not set.
 
-Page `.ts` files are statically imported in the manifest so Rollup's esbuild plugin compiles them at build time (Node ESM cannot import `.ts` at runtime). A `pageModules` registry is exported for synchronous lookup of `pageData` exports by `createPageHandler`.
+Page `.ts` files are statically imported in the manifest so the bundler compiles them at build time (Node ESM cannot import `.ts` at runtime). A `pageModules` registry is exported for synchronous lookup of `pageData` exports by `createPageHandler`.
 
 ---
 
 ## `publicAssets` over `publicDir`
 
-Use `publicAssets` array in `nitro.config.ts` to serve the Vite client bundle. `publicDir` is silently ignored by Cloudflare Workers and Vercel Edge adapters. Paths must be relative to `srcDir` (not `rootDir`) — with `srcDir = 'server'`, use `'../dist/client'` not `'dist/client'`.
+Use `publicAssets` array in `nitro.config.ts` to serve the Vite client bundle. `publicDir` is silently ignored by Cloudflare Workers and Vercel Edge adapters. Paths are relative to `rootDir`, so use `'dist/client'`. (On Nitro v2 they were relative to `srcDir`.)
 
 ---
 
-## Nitro 2.13 hook names and plugin calling convention
+## Nitro hook names and plugin calling convention
 
-Use `'build:before'` and `'dev:reload'` (not `'nitro:build:before'` / `'nitro:dev:reload'`). `'nitro:init'` does not fire from `createNitro()` in Nitro 2.13. Build-time plugins must be directly awaited from `hooks['build:before']` — registering a nested `build:before` sub-hook inside a plugin is too late since the event already fired.
+Use `'build:before'` and `'dev:reload'` (not `'nitro:build:before'` / `'nitro:dev:reload'`). Build-time plugins must be directly awaited from `hooks['build:before']` — registering a nested `build:before` sub-hook inside a plugin is too late since the event already fired.
 
 ---
 
@@ -224,7 +224,7 @@ Detects `dist/static/` and serves with a built-in Node.js HTTP server. Falls bac
 
 ## docs-ssr Docker: Node.js runtime with trimmed workspace
 
-Uses `node:20-slim` runtime (not nginx) since `docs-ssr/` is a live Nitro SSR server. The Dockerfile generates a minimal `pnpm-workspace.yaml` excluding playgrounds and benchmarks to keep Docker context small, and creates a stub `playground/tsconfig.json` to satisfy root `tsconfig.json` project references during Vite's esbuild pass.
+Uses `node:24-slim` runtime (not nginx) since `docs-ssr/` is a live Nitro SSR server. The Dockerfile generates a minimal `pnpm-workspace.yaml` excluding playgrounds and benchmarks to keep Docker context small, and creates a stub `playground/tsconfig.json` to satisfy root `tsconfig.json` project references during Vite's esbuild pass.
 
 ---
 

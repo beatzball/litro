@@ -15,6 +15,7 @@ export const siteConfig = {
         { label: 'Getting Started', slug: 'getting-started' },
         { label: 'Configuration', slug: 'configuration' },
         { label: 'Upgrading', slug: 'upgrading' },
+        { label: 'Upgrading to Nitro v3', slug: 'upgrading-to-nitro-v3' },
         { label: 'Known Gaps', slug: 'known-gaps' },
       ],
     },

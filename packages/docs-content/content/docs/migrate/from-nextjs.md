@@ -124,7 +124,7 @@ export async function GET(request: Request) {
 **Litro — `server/api/hello.ts`:**
 
 ```ts
-import { defineEventHandler } from 'h3';
+import { defineEventHandler } from 'nitro/h3';
 
 export default defineEventHandler(() => {
   return { message: 'Hello' };

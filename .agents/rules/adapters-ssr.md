@@ -90,19 +90,20 @@ recipe="starlight"
 HTML for every adapter. The reference usage is
 `packages/create-litro/recipes/starlight/template-fast/pages/index.ts`.
 
-### SSR-006 — Keep `@microsoft/fast-*` packages external
+### SSR-006 — Do not bundle `@microsoft/fast-*` packages for `litro dev`
 
-The FAST adapter's `nitroConfig()` returns no `externals.inline` entry for FAST
+The FAST adapter's `nitroConfig()` returns no `noExternals` entry for FAST
 packages.
 
-**Why:** if they are inlined, Rollup bundles one copy of `fast-element` and the
-workspace package loads a second copy from `node_modules`. `fastSSR()` patches
-only one of them. The other copy runs the browser template compiler on the
-server and crashes on missing DOM APIs.
+**Why:** a production build puts every package in the bundle, so there is one
+copy of `fast-element`. Under `litro dev` packages stay outside it. If one FAST
+package is then bundled, there are two copies, and `fastSSR()` patches only one
+of them. The other copy runs the browser template compiler on the server and
+crashes on missing DOM APIs.
 
 **Check:** `nitroConfig()` in `packages/framework/src/adapter/fast/index.ts`. A
 server crash that names `document` or a DOM API after a config change means a
-second copy.
+second copy, or a shim that ran too late (BUILD-007).
 
 ### SSR-007 — The FAST DOM shim must be synchronous
 

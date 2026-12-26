@@ -14,7 +14,7 @@ const CLI = join(dirname(fileURLToPath(import.meta.url)), 'index.ts');
 const JITI_CLI = join(dirname(createRequire(import.meta.url).resolve('jiti/package.json')), 'lib', 'jiti-cli.mjs');
 
 // The host lines of Nitro 2.13.4's node-server entry
-// (nitropack/dist/presets/node/runtime/node-server.mjs), then the address it
+// (nitro/dist/presets/node/runtime/node-server.mjs), then the address it
 // really bound, as one JSON line.
 const NITRO_LIKE_ENTRY = `
 import { createServer } from 'node:http';

@@ -124,7 +124,7 @@ export default BlogIndex;
 import { html } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { customElement } from 'lit/decorators.js';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import { definePageData } from '@beatzball/litro';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { getPosts } from 'litro:content';
@@ -193,7 +193,7 @@ export default BlogPost;
 ```ts
 import { html } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import { definePageData } from '@beatzball/litro';
 import { LitroPage } from '@beatzball/litro/runtime';
 import { getPosts } from 'litro:content';
@@ -317,7 +317,7 @@ jobs:
 Add `server/routes/blog/rss.xml.ts`:
 
 ```ts
-import { defineEventHandler, setResponseHeader } from 'h3';
+import { defineEventHandler, setResponseHeader } from 'nitro/h3';
 import { getPosts } from 'litro:content';
 
 const SITE_URL = process.env.SITE_URL ?? 'https://example.com';

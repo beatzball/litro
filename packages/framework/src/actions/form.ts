@@ -11,7 +11,7 @@
  *     litro-form-error cookie + 303 back to the Referer, so the re-rendered
  *     page can surface them via getFormErrors().
  */
-import { readFormData, sendRedirect, getRequestHeader, type H3Event } from 'h3';
+import { readFormData, redirect, getRequestHeader, HTTPResponse, type H3Event } from 'nitro/h3';
 import { ACTION_CONFIG, runAction, type ActionConfig } from './define.js';
 import { LitroActionError } from './error.js';
 import { formDataToObject, CSRF_FIELD } from './form-data.js';
@@ -67,15 +67,15 @@ export async function handleFormMode(
       const status = err instanceof LitroActionError ? err.status : 500;
       setFormErrorCookie(event, { actionId, message: e.message, status });
     }
-    return sendRedirect(event, referer ?? '/', 303);
+    return redirect(referer ?? '/', 303);
   }
 
-  // Escape hatch: the handler wrote its own response via ctx.event.
-  if (event.handled) return undefined;
+  // Escape hatch: the handler returned its own response, such as redirect().
+  if (result instanceof Response || result instanceof HTTPResponse) return result;
 
   if (isAsyncIterable(result)) {
     throw new LitroActionError('Streaming actions cannot respond to form posts', { status: 400 });
   }
 
-  return sendRedirect(event, config.form?.redirect ?? referer ?? '/', 303);
+  return redirect(config.form?.redirect ?? referer ?? '/', 303);
 }

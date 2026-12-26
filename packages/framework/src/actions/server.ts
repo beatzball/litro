@@ -5,7 +5,7 @@
  * replaces this module with throwing stubs in client builds.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { getCookie, setCookie, deleteCookie, type H3Event } from 'h3';
+import { getCookie, setCookie, deleteCookie, type H3Event } from 'nitro/h3';
 import { hashActionId } from './hash.js';
 import { ACTION_ID } from './client.js';
 import type { ActionModuleEntry } from './handler.js';

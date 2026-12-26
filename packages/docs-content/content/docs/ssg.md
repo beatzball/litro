@@ -15,7 +15,7 @@ Add `ssgPreset()` to your `nitro.config.ts`:
 ```ts
 import { ssgPreset } from '@beatzball/litro/config';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssgPreset(),
   // ...
 });
@@ -36,7 +36,7 @@ Every page file without parameters is in the output, whether or not another page
 ```ts
 const ssg = ssgPreset();
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssg,
   prerender: { ...ssg.prerender, ignore: ['/drafts'] },
 });

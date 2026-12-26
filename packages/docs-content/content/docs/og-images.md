@@ -17,7 +17,7 @@ Add `ogPlugin` and `ogPrerenderHook` to your `nitro.config.ts`:
 ```ts
 import ogPlugin, { ogPrerenderHook } from '@beatzball/litro/plugins/og';
 
-export default defineNitroConfig({
+export default defineConfig({
   hooks: {
     'prerender:routes': ogPrerenderHook(),
     'build:before': async (nitro) => {
@@ -171,7 +171,7 @@ When query params are present, the handler uses them directly instead of looking
 
 ### Large build output
 
-`@resvg/resvg-js` includes native binaries with platform-specific `.node` files. Do **not** add `@resvg/resvg-js` to `externals.inline` in your Nitro config — Rollup cannot parse native binaries. Keep it as an external dependency; it resolves from `node_modules` at runtime.
+A server build copies `@resvg/resvg-js` and `harfbuzzjs` into `dist/server/server/node_modules/`, about 6 MB together. The first has a native file for one platform, so build on the same kind of system that you deploy to. An app without an OG route does not get these files.
 
 ### Satori CSS limitations
 

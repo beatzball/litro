@@ -85,7 +85,7 @@ export class AboutPage extends LitElement {
 
 The Lit adapter configures Nitro to:
 - Inline `@lit-labs/ssr` and `@lit-labs/ssr-client` for edge deployment compatibility
-- Set `experimentalDecorators: true` for esbuild (Lit's decorators use the legacy TC39 proposal)
+- Compile decorators in the legacy form that Lit uses
 
 These are handled automatically when using `--adapter lit`.
 

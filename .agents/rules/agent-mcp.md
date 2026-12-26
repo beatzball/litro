@@ -171,21 +171,22 @@ manifest and the address drift apart.
 
 **Check:** `appSegmentsFromFile` in `packages/framework/src/cli/mcp-app.ts`.
 
-### AGENT-014 — `process.dev` is not how you tell a dev server from a deployment
+### AGENT-014 — `LITRO_DEV` is how you tell a dev server from a deployment
 
-Code that has to know whether it is running in `litro dev` reads
-`process.env.LITRO_DEV === 'true'`, or `process.env.NITRO_DEV_WORKER_ID` for a
-project driven by `nitro dev` directly. Do not read `process.dev`, and do not
-read `NODE_ENV`.
+Code in a package that has to know whether it is running in `litro dev` reads
+`process.env.LITRO_DEV === 'true'`. Do not read `process.dev`,
+`NITRO_DEV_WORKER_ID`, `import.meta.dev` or `NODE_ENV`.
 
-**Why:** measured on nitropack 2.13.4 — `process.dev` is `undefined` in the dev
-worker and `false` in a built server, so a check for `=== true` calls `litro dev`
-a deployment. The MCP HTTP route refuses to start on a deployment with no token,
-so that mistake made `litro dev` refuse to start. `NODE_ENV` is the opposite
-mistake: `undefined` under `litro dev` and `"production"` in a build, so "not
-production means local" makes a deployment that never set it open by default.
+**Why:** Nitro v3 sets neither `process.dev` nor `NITRO_DEV_WORKER_ID`. It
+replaces `import.meta.dev` in bundled files only, and under `litro dev` a
+package in `node_modules` is not bundled, so it reads `undefined` there.
+`NODE_ENV` is `undefined` in a deployment that never set it, so "not production
+means local" makes that deployment open by default. The MCP HTTP route refuses
+to start on a deployment with no token, so a wrong answer either breaks
+`litro dev` or opens a server. An app's OWN server files are bundled, and may
+use `import.meta.dev`.
 
-**Check:** `isDevServer` in `packages/litro-agent/src/mcp-server/gates.ts`, and
+**Check:** `isDevServer` in `packages/litro-agent/src/dev-server.ts`, and
 the same read in `packages/framework/src/runtime/create-page-handler.ts`. Test a
 change to it in `litro dev` AND in a production build, not only in vitest.
 

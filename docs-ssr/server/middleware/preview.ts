@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery, setCookie, deleteCookie, getCookie } from 'h3';
+import { defineEventHandler, getQuery, setCookie, deleteCookie, getCookie } from 'nitro/h3';
 
 /**
  * Preview mode middleware.

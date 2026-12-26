@@ -13,7 +13,7 @@ Litro renders all pages on the server before sending HTML to the browser. The SS
 
 ## How It Works (Lit / FAST)
 
-1. The page handler imports the page component module (compiled into the server bundle by Rollup).
+1. The page handler imports the page component module (compiled into the server bundle by Rolldown).
 2. The adapter's SSR engine renders the component to an async iterable of HTML strings.
 3. The HTML is streamed in three parts: shell head → DSD output → shell foot.
 4. The browser parses the DSD HTML and constructs the shadow trees natively.

@@ -119,7 +119,7 @@ export default async function BlogPost({
 ```ts
 import { html } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import { definePageData } from '@beatzball/litro';
 import { LitroPage } from '@beatzball/litro/runtime';
 

@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, createRouter, defineEventHandler, toNodeListener } from 'h3';
+import { createApp, createRouter, defineEventHandler, toNodeListener } from 'nitro/h3';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { stampActionIds } from '../server.js';
 import { ACTION_ID, actionUrl } from '../client.js';

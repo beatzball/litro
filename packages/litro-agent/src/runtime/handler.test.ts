@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, createRouter, toNodeListener, toWebHandler, createError } from 'h3';
+import { createApp, createRouter, toNodeListener, toWebHandler, createError } from 'nitro/h3';
 import { createAgentHandler, type AgentManifestEntry } from './handler.js';
 import { scriptedProvider } from '../providers/scripted.js';
 import { fileSessionStore } from '../sessions/file.js';
@@ -312,7 +312,7 @@ describe('createAgentHandler -- resilience', () => {
   );
 
   it('a POST client disconnect mid-turn does not abort the turn -- log completes, lock releases', async () => {
-    // Node's http server + h3's `sendStream` pipes our returned
+    // Node's http server + srvx pipes our returned
     // ReadableStream via `pipeTo` without ever wiring the destination
     // socket's 'close' event back to our stream's `cancel()` (verified by
     // spiking it directly) -- so a real over-the-wire `fetch` abort against

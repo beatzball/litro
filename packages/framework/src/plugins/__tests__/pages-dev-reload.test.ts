@@ -14,7 +14,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import pagesPlugin from '../pages.js';
 
 const PAGE = `export default class P {}\n`;
@@ -34,9 +34,11 @@ function fakeNitro(rootDir: string) {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const nitro = {
     options: {
+      plugins: [] as string[],
       rootDir,
       output: { serverDir: '/out/server', publicDir: '/out/public' },
       virtual: {} as Record<string, string>,
+      polyfills: [] as string[],
       prerender: { routes: [] as string[] },
     },
     logger,
@@ -99,5 +101,48 @@ describe('pagesPlugin — dev:reload survives a scan that throws', () => {
     await hooks['dev:reload']();
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(virtual['#litro/page-manifest']).toContain('/:id');
+  });
+});
+
+describe('pagesPlugin — the old dev worker does not hold up the new one', () => {
+  async function drainFor(options: Record<string, unknown>) {
+    const { nitro } = fakeNitro(await makeApp(['index.ts']));
+    Object.assign(nitro.options, options);
+    await pagesPlugin(nitro);
+    return nitro.options.devServer?.drain;
+  }
+
+  it('drains the old worker under litro dev, with a time limit', async () => {
+    expect(await drainFor({ dev: true, devServer: {} })).toEqual({ timeout: 5_000 });
+  });
+
+  it('keeps the value that the app chose', async () => {
+    expect(await drainFor({ dev: true, devServer: { drain: false } })).toBe(false);
+  });
+
+  it('sets nothing for a build', async () => {
+    expect(await drainFor({ dev: false, devServer: {} })).toBeUndefined();
+  });
+});
+
+describe('pagesPlugin — modules that must run before the pages', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each([
+    ['elena', /\/adapter\/elena\/ssr-shim\.js$/],
+    ['fast', /^@microsoft\/fast-ssr\/install-dom-shim\.js$/],
+  ])('puts the DOM shim of %s in the Nitro polyfills, once', async (adapter, shim) => {
+    vi.stubEnv('LITRO_ADAPTER', adapter);
+    const { nitro, hooks } = fakeNitro(await makeApp(['index.ts']));
+    await pagesPlugin(nitro);
+    await hooks['dev:reload']();
+    expect(nitro.options.polyfills).toEqual([expect.stringMatching(shim)]);
+  });
+
+  it('adds nothing for lit', async () => {
+    vi.stubEnv('LITRO_ADAPTER', 'lit');
+    const { nitro } = fakeNitro(await makeApp(['index.ts']));
+    await pagesPlugin(nitro);
+    expect(nitro.options.polyfills).toEqual([]);
   });
 });

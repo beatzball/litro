@@ -14,7 +14,7 @@ interface Data {
 }
 
 export const pageData = definePageData<Data>(async (event) => {
-  if (event.node.req.headers.accept !== 'application/json') {
+  if (event.req.headers.get('accept') !== 'application/json') {
     throw new Error('This page fails on the server on purpose.');
   }
   return { message: 'Data from the second try' };

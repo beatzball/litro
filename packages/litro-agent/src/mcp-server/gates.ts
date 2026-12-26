@@ -22,7 +22,8 @@
  * static bearer token is what hosts can already send, and it costs the reader
  * one line of configuration.
  */
-import { getRequestHeader, type H3Event } from 'h3';
+import { isDevServer } from '../dev-server.js';
+import { getRequestHeader, type H3Event } from 'nitro/h3';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { AgentError } from '../errors.js';
 
@@ -69,35 +70,7 @@ function envFlag(raw: string | undefined): boolean | undefined {
   return undefined;
 }
 
-/**
- * Is this a development server?
- *
- * A dev server binds to localhost, so it is the one case that can be local by
- * default rather than by configuration.
- *
- * THREE SIGNALS, IN THIS ORDER, and the list is what measurement produced
- * rather than what looked likely:
- *
- *   - `LITRO_DEV=true` is set by `litro dev` itself
- *     (`packages/framework/src/cli/index.ts`), and it is what
- *     `create-page-handler.ts` already reads for the same question.
- *   - `NITRO_DEV_WORKER_ID` is present in a Nitro dev worker, which covers a
- *     project driven by `nitro dev` without the Litro CLI.
- *   - `process.dev` is checked last for an older Nitro. Measured on nitropack
- *     2.13.4 it is `undefined` in the dev worker and `false` in a build, so on
- *     its own it would have called `litro dev` a deployment — which is exactly
- *     what happened, and is why the other two are here.
- *
- * NODE_ENV is deliberately NOT one of them. Measured: `undefined` under
- * `litro dev` and `"production"` in a build — so reading it as "not production
- * means local" would make a deployment that forgot to set it open by default,
- * which is the one outcome decision 3 exists to prevent.
- */
-export function isDevServer(env: Record<string, string | undefined> = process.env): boolean {
-  if (env.LITRO_DEV === 'true') return true;
-  if (env.NITRO_DEV_WORKER_ID !== undefined) return true;
-  return (process as unknown as { dev?: boolean }).dev === true;
-}
+export { isDevServer };
 
 /**
  * Reads the route's configuration, and refuses to build an open one.

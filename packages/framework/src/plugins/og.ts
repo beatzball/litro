@@ -10,18 +10,17 @@
  *
  *   import { ogPrerenderHook } from '@beatzball/litro/plugins/og';
  *
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     hooks: {
  *       'prerender:routes': ogPrerenderHook(),
  *       'build:before': async (nitro) => { ... },
  *     },
  *   });
  *
- * The legacy `ogPlugin(nitro)` export is kept for backwards compat in
- * `build:before` — it's a no-op but stores config on `nitro.options`.
+ * `build:before` also has to call `ogPlugin(nitro)`: see its comment.
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 
 export interface OgPluginConfig {
   /** Site name displayed on OG cards. Default: 'Litro' */
@@ -66,12 +65,21 @@ export function ogPrerenderHook(): (routes: Set<string>) => void {
 }
 
 /**
- * Legacy build:before plugin — stores config on nitro.options.
+ * build:before plugin — stores config on nitro.options, and names the package
+ * that Nitro must copy next to the server.
+ *
+ * `satori`, which draws the images, uses `harfbuzzjs`. That package reads its
+ * `hb.wasm` from the folder of its own file, so it cannot be bundled. The `*`
+ * asks for every file: the search for used files does not see the `.wasm` file.
+ * This is not in the presets, because Nitro prints a warning in every app that
+ * does not have the package.
+ *
  * OG prerender route registration is now handled by `ogPrerenderHook()`
  * registered at the config level.
  */
 export default async function ogPlugin(nitro: Nitro, config?: OgPluginConfig): Promise<void> {
-  (nitro.options as Record<string, unknown>).__litroOgConfig = {
+  (nitro.options.traceDeps ??= []).push('harfbuzzjs*');
+  (nitro.options as unknown as Record<string, unknown>).__litroOgConfig = {
     siteName: config?.siteName ?? 'Litro',
     accentColor: config?.accentColor ?? '#ea580c',
     logoSvg: config?.logoSvg,

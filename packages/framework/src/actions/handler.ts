@@ -11,7 +11,7 @@
  *      cannot set custom headers — closes classic CSRF without tokens).
  *   2. Reject cross-site Sec-Fetch-Site values when the header is present.
  *   3. Reject Origin/Host mismatches when Origin is present.
- * Stacks are only included in error payloads when process.dev is true.
+ * Stacks are only included in error payloads under `litro dev`.
  */
 import {
   defineEventHandler,
@@ -21,7 +21,7 @@ import {
   setResponseStatus,
   setResponseHeader,
   type H3Event,
-} from 'h3';
+} from 'nitro/h3';
 import { hashActionId } from './hash.js';
 import {
   serializeValue,
@@ -44,7 +44,7 @@ export interface ActionModuleEntry {
 type AnyFn = (...args: unknown[]) => unknown;
 
 function isDev(): boolean {
-  return (process as unknown as { dev?: boolean }).dev === true;
+  return process.env.LITRO_DEV === 'true';
 }
 
 function toErrorPayload(err: unknown): ActionErrorPayload {
@@ -74,42 +74,20 @@ function sendError(event: H3Event, err: unknown): string {
   return JSON.stringify(payload);
 }
 
-/** Resolves when the client has taken what is already written, or has left. */
-function clientReady(res: H3Event['node']['res']): Promise<void> | undefined {
-  if (!res.writableNeedDrain) return undefined;
-  return new Promise((resolve) => {
-    const done = () => {
-      res.off('drain', done);
-      res.off('close', done);
-      resolve();
-    };
-    res.on('drain', done);
-    res.on('close', done);
-  });
-}
-
 /** Streams an AsyncIterable result as NDJSON (see serialize.ts for the line
  *  protocol). Errors thrown mid-iteration become an err line — headers are
  *  already sent, so the HTTP status stays 200 and the client rethrows from
  *  the payload.
  *
  *  The iterable runs only as fast as the client reads, and `return()` is
- *  called on it when the client leaves, so its `finally` blocks run. Who does
- *  that depends on the runtime:
- *    - Edge and other web runtimes get this ReadableStream as the response
- *      body. They call pull() and cancel() themselves.
- *    - On Node, h3 1.15 pipes the stream with `res.write()`, ignores a full
- *      socket buffer, and never cancels. So this stream watches `res` itself.
- *  Do not read `res.destroyed` to see if a client has left while streaming:
- *  the stand-in `res` of the web runtimes is destroyed as soon as the handler
- *  returns, before the body is read. */
+ *  called on it when the client leaves, so its `finally` blocks run. Every
+ *  runtime calls pull() and cancel() for that. */
 function streamResponse(event: H3Event, iterable: AsyncIterable<unknown>): ReadableStream<Uint8Array> {
   setResponseHeader(event, 'content-type', 'application/x-ndjson; charset=utf-8');
   setResponseHeader(event, 'cache-control', 'no-store');
   const encoder = createStreamEncoder();
   const textEncoder = new TextEncoder();
   const iterator = iterable[Symbol.asyncIterator]();
-  const { res } = event.node;
   let ended = false;
 
   // The response is over, so a cleanup error has nowhere to go but the log.
@@ -122,20 +100,16 @@ function streamResponse(event: H3Event, iterable: AsyncIterable<unknown>): Reada
   }
 
   return new ReadableStream<Uint8Array>({
-    start(controller) {
-      const clientLeft = () => {
-        if (ended) return;
-        ended = true;
-        controller.close();
-        void stopIterable();
-      };
-      if (res.closed || res.destroyed) clientLeft(); // left while the action ran
-      else if (res.socket) res.once('close', clientLeft);
-    },
     async pull(controller) {
-      await clientReady(res);
-      if (ended) return;
       try {
+        // The client left before the first value: do not start the action. The
+        // server reads one value even then, to let a stream clean up.
+        if (event.req.signal?.aborted) {
+          ended = true;
+          controller.close();
+          void stopIterable();
+          return;
+        }
         const next = await iterator.next();
         if (ended) return;
         if (!next.done) {

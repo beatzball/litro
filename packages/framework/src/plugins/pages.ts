@@ -22,15 +22,16 @@
  * pattern — it reads the manifest and dispatches to the right component.
  */
 
-import type { Nitro } from 'nitropack';
-import { resolve, join, relative } from 'pathe';
+import type { Nitro } from 'nitro/types';
+import { basename, resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
 import { clientFilesWithFetchers } from './client-fetchers.js';
 import { scanPageFiles } from './page-files.js';
 import { readPageTitle, type PageTitle } from './page-title.js';
 import { resolveAdapter } from '../adapter/resolve.js';
-import sideEffectsPlugin from './side-effects.js';
+import { leaveFastImports } from './unused-adapter.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
 import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
@@ -212,7 +213,7 @@ async function readPageTitles(pageFiles: string[]): Promise<Map<string, PageTitl
 }
 
 /** Write only when content differs. Generated files that live inside
- *  Nitro's watched srcDir (server/stubs/) re-trigger dev:reload when their
+ *  Nitro's watched serverDir (server/stubs/) re-trigger dev:reload when their
  *  mtime changes — an unconditional rewrite on every rescan turns any single
  *  reload into an infinite reload loop. */
 async function writeIfChanged(absPath: string, content: string): Promise<void> {
@@ -295,10 +296,39 @@ async function writeServerManifest(rootDir: string, content: string): Promise<vo
  *   import pagesPlugin from './plugins/pages';
  *   // or from '@beatzball/litro/plugins' once the package is built
  *
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     plugins: ['./plugins/vite-dev.ts', pagesPlugin],
  *   });
  */
+/**
+ * Makes `modules` run before everything else on the server.
+ *
+ * The Nitro `polyfills` list puts them first in the entry. In a build that is
+ * not enough: Nitro puts all code of one npm package in one file, and that file
+ * imports its own dependencies first. The DOM shim of `@microsoft/fast-ssr`
+ * then runs after `@microsoft/fast-element`, which needs it, and the server
+ * does not start. So each of these modules also gets a file of its own.
+ */
+async function loadFirst(nitro: Nitro, modules: string[]): Promise<void> {
+  if (modules.length === 0) return;
+  nitro.options.polyfills.push(...modules);
+  const names = modules.map(id => `/${basename(id)}`);
+  nitro.hooks.hook('build:config', (_nitro, { rolldown }) => {
+    for (const output of [rolldown?.output ?? []].flat()) {
+      const splitting = output.codeSplitting;
+      if (typeof splitting !== 'object') continue;
+      splitting.groups = [
+        {
+          name: '_litro-shims',
+          test: (id: string) => names.some(name => id.replace(/\\/g, '/').endsWith(name)),
+          priority: 100,
+        },
+        ...(splitting.groups ?? []),
+      ];
+    }
+  });
+}
+
 /**
  * The Litro page scanner plugin.
  *
@@ -314,17 +344,22 @@ async function writeServerManifest(rootDir: string, content: string): Promise<vo
  *   hooks['build:before'] rather than registering nested hooks.
  */
 export default async function pagesPlugin(nitro: Nitro): Promise<void> {
-  // Bare side-effect imports inside a page file — the lines that register the
-  // custom elements the page renders — are dropped from the Nitro server
-  // bundle unless the project's own modules are marked side-effectful. Without
-  // this the page manifest still reaches the bundle, but the components it
-  // pulls in do not, and SSR prints unexpanded tags. See side-effects.ts.
-  sideEffectsPlugin(nitro);
-
   // Static builds: this hook runs again after Nitro has prerendered the site.
   reportPrerenderRoutes(nitro);
   // Never write the server bundle into the public folder — see output-dirs.ts.
   keepServerPrivate(nitro);
+
+  // After an edit Nitro starts a new dev worker. By default it first closes the
+  // old one, and that waits about 2.5 seconds for the WebSocket that every open
+  // page holds (DEV_REFRESH_SCRIPT). With `drain`, new requests go to the new
+  // worker at once. The page then reloads, which closes the socket. The time
+  // limit is for a tab that does not reload.
+  if (nitro.options.dev && nitro.options.devServer.drain === undefined) {
+    nitro.options.devServer.drain = { timeout: 5_000 };
+  }
+
+  // Lets an action called in-process find the event: see runtime/current-event.ts.
+  nitro.options.plugins.push(fileURLToPath(new URL('../runtime/remember-event.js', import.meta.url)));
 
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts
@@ -384,7 +419,7 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
           'so a page handler with inlineScripts: false keeps the shell scripts inline. ' +
           'Rebuild the client (vite build) so litroShellScriptsPlugin() writes every file.',
       );
-    } else if (found === 'none' && (await appSetsInlineScriptsFalse(nitro.options.srcDir))) {
+    } else if (found === 'none' && (await appSetsInlineScriptsFalse(nitro.options.serverDir || nitro.options.rootDir))) {
       nitro.logger.warn(
         '[litro] The server sets inlineScripts: false, but the client build has no shell ' +
           'script files, so the scripts stay inline and a strict script-src blocks them. ' +
@@ -404,6 +439,14 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // ---------------------------------------------------------------------------
   // Core scan function — called both at build time and on dev reload
   // ---------------------------------------------------------------------------
+  const activeAdapter = await resolveAdapter();
+  await loadFirst(nitro, activeAdapter.serverPolyfills?.() ?? []);
+  if (activeAdapter.name !== 'fast') {
+    nitro.hooks.hook('build:config', (_nitro, { rolldown }) => {
+      if (rolldown) rolldown.plugins = [leaveFastImports(), rolldown.plugins];
+    });
+  }
+
   async function runScan(): Promise<void> {
     const rootDir = nitro.options.rootDir;
     const pagesDir = resolve(rootDir, 'pages');

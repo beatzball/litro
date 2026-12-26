@@ -7,7 +7,7 @@
  * a `preset` key in the app's config. For some targets that folder is wrong:
  *
  * - Vercel reads `.vercel/output/` and Netlify reads
- *   `.netlify/functions-internal/`, so a server in `dist/server` is not
+ *   `.netlify/v1/functions/`, so a server in `dist/server` is not
  *   deployed.
  * - Netlify publishes `dist/`, so a server in `dist/server` is public.
  * - `nitro dev` empties its output folder on start, so it deleted the last
@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { Nitro, NitroConfig } from 'nitropack';
+import type { Nitro, NitroConfig } from 'nitro/types';
 
 type OutputDirs = NonNullable<NitroConfig['output']>;
 type OutputKey = 'dir' | 'serverDir' | 'publicDir';
@@ -199,9 +199,14 @@ export function keepServerPrivate(nitro: Nitro): void {
   const { output, buildDir, rootDir, dev, preset } = nitro.options;
   if (dev || nitro.options.static) return;
   const published = publishedDir(nitro);
-  if (!isInside(published, output.serverDir)) return;
   // Cloudflare Pages runs `_worker.js` at the root and never serves it.
   if (relative(published, output.serverDir) === '_worker.js') return;
+  if (!isInside(published, output.serverDir)) {
+    // A static site for a server target that has its own server folder. Nitro
+    // writes only its build notes to `dir`, which nobody should download.
+    if (output.dir && isInside(published, output.dir)) output.dir = join(buildDir, 'output');
+    return;
+  }
 
   const from = relative(rootDir, output.serverDir);
   // `dir` moves too: some targets write their function entry to `<dir>/server`

@@ -319,12 +319,6 @@ named here too:
   accepts whatever h3 buffers into memory. A large upload is a memory
   problem, not a rejected request.
 
-One more is a dev-versus-production difference worth knowing before you build
-on it: `ctx.event` is `undefined` for in-process server-rendered calls **on the
-dev server**, because Nitro's async context is missing in the dev worker.
-Production has it. Code that reads `ctx.event` from `definePageData` works in
-production and breaks in dev, which is the wrong way round.
-
 ### OG image templates are flexbox-only
 
 The OG image generator uses Satori, which supports flexbox and nothing else. No
@@ -338,17 +332,20 @@ are on the [OG images page](/docs/og-images#satori-css-limitations).
 
 ### Litro writes two deployment presets, not ten
 
-Litro deploys anywhere [Nitro](https://nitro.unjs.io) deploys, and Nitro
+Litro deploys anywhere [Nitro](https://nitro.build) deploys, and Nitro
 documents many targets. Be precise about what that means:
 
 - **Litro itself writes two presets** — `static` for SSG and `node-server` for
   SSR. Everything else is Nitro pass-through, which you configure yourself.
 - **Two deployment guides exist**: [GitHub Pages](/docs/deployment/github-pages)
   and [Coolify](/docs/deployment/coolify).
-- **The end-to-end suite exercises `node-server` and `static` only.** Cloudflare,
+- **The end-to-end suite exercises `node-server` and `static` only.** The Cloudflare
+  presets were run once by hand in Cloudflare's own engine, on one machine.
   Vercel, Netlify, Deno Deploy, AWS Lambda and Azure are real Nitro presets that
-  **Litro has never run**. Unit tests check which folders each build writes to,
-  and nothing past that.
+  **Litro has never run on the host**. Unit tests check which folders each build
+  writes to, and nothing past that.
+- **`netlify-edge` does not work with the Lit adapter.** The server stops while
+  it loads. Use `netlify`.
 
 They are expected to work, because the work is Nitro's. But if you are choosing
 Litro *because* of a specific edge target, you are the first to try it.

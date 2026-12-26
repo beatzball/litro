@@ -1,4 +1,4 @@
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import { AgentError } from './errors.js';
 import type { Provider, ProviderRequest } from './providers/types.js';
 import type { StandardSchemaV1 } from '@beatzball/litro/actions';

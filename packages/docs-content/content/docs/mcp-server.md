@@ -178,7 +178,7 @@ Two static handler entries in `nitro.config.ts`, beside the agent ones the proje
 ```ts
 handlers: [
   // ... the agent route entries
-  { route: '/__litro/mcp/:agent', method: 'post', handler: resolve('./server/stubs/mcp-handler.ts') },
+  { route: '/__litro/mcp/:agent', method: 'POST', handler: resolve('./server/stubs/mcp-handler.ts') },
   { route: '/__litro/mcp/:agent', method: 'options', handler: resolve('./server/stubs/mcp-handler.ts') },
 ],
 ```
@@ -247,7 +247,7 @@ Field names differ between hosts — some call it `url` and `headers`, some `ser
 
 The route reads `dist/mcp-apps/` from the filesystem when it starts, because `litro mcp-app build` is a separate command at a separate time and nothing in the Nitro build knows whether it has run. A deployment that serves apps ships that directory beside the server, or points `LITRO_MCP_APPS_DIR` at an absolute path. One that does not serves its tools and says so in the log.
 
-A deployment of `.output`/`dist/server` **alone** also needs the SDK to be resolvable at run time. Nitro does not trace it, because it is loaded through a specifier it cannot analyze — that is the same indirection that lets every other project build without the SDK at all. Deploy with `node_modules`, or add it to `externals.traceInclude` in `nitro.config.ts`.
+A deployment of `.output`/`dist/server` **alone** also needs the SDK to be resolvable at run time. Nitro does not trace it, because it is loaded through a specifier it cannot analyze — that is the same indirection that lets every other project build without the SDK at all. Deploy with `node_modules`, or install the SDK next to the server.
 
 ## Not built yet
 

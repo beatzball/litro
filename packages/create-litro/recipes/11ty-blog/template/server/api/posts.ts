@@ -1,4 +1,4 @@
-import { defineEventHandler, getQuery } from 'h3';
+import { defineEventHandler, getQuery } from 'nitro/h3';
 import { getPosts } from 'litro:content';
 
 export default defineEventHandler(async (event) => {

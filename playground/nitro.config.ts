@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssgPreset, ssrPreset } from '../packages/framework/dist/config/presets.js';
 import pagesPlugin from '../packages/framework/dist/plugins/pages.js';
@@ -16,57 +16,33 @@ import agentsPlugin from '../packages/litro-agent/dist/plugin.js';
 //   LITRO_MODE=server  nitro build   (or just: nitro build)
 const mode = process.env.LITRO_MODE ?? 'server'; // 'static' | 'server'
 
-export default defineNitroConfig({
+export default defineConfig({
   // ─── Deployment Preset ─────────────────────────────────────────────────────
   ...(mode === 'static' ? ssgPreset() : ssrPreset()),
 
   // ─── Source Directory ──────────────────────────────────────────────────────
   // Nitro auto-discovers: server/routes/, server/api/, server/middleware/,
   // and server/plugins/ (runtime plugins, auto-loaded at startup).
-  srcDir: 'server',
+  serverDir: 'server',
 
   // ─── Public Assets ─────────────────────────────────────────────────────────
   // IMPORTANT: publicAssets, NOT publicDir — publicDir is ignored by edge adapters.
   publicAssets: [
     {
-      // Nitro resolves publicAssets.dir relative to srcDir (not rootDir).
-      // Since srcDir='server', use '../dist/client' to reach <rootDir>/dist/client.
-      dir: '../dist/client',
+      // Relative to the app folder.
+      dir: 'dist/client',
       baseURL: '/_litro/',
     },
     {
-      // Similarly, '../public' resolves to <rootDir>/public.
-      dir: '../public',
+      dir: 'public',
       baseURL: '/',
       maxAge: 0,
     },
   ],
 
-  // ─── Externals Inlining ────────────────────────────────────────────────────
-  // Must be bundled for edge runtimes (Cloudflare Workers, Vercel Edge).
-  externals: {
-    inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
-  },
-
-  // ─── esbuild / TypeScript ─────────────────────────────────────────────────
-  // Lit page components use TypeScript's legacy experimental decorators
-  // (@customElement, @state, @property) and useDefineForClassFields: false.
-  // These must be forwarded to Nitro's esbuild transformer so that page files
-  // bundled via the #litro/page-manifest virtual module compile correctly.
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
-
   // ─── Vite Dev Middleware ───────────────────────────────────────────────────
   // server/middleware/vite-dev.ts contains a dynamic import('vite') that must
-  // NOT enter Rollup's module graph in production — even though process.dev DCE
+  // NOT enter Rollup's module graph in production — even though import.meta.dev DCE
   // eliminates it from the compiled code, Nitro's @vercel/nft tracer adds vite
   // to trackedExternals BEFORE DCE (during Rollup's resolution phase), causing
   // vite + esbuild + rollup + postcss to be copied to the output (~4.5 MB).
@@ -82,6 +58,7 @@ export default defineNitroConfig({
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -92,7 +69,7 @@ export default defineNitroConfig({
       // route itself must be declared statically because the dev server
       // reads handler config before build:before fires.
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
     {
@@ -102,12 +79,12 @@ export default defineNitroConfig({
       // before rollup compiles it, but the route must be declared statically
       // here because the dev server reads handler config before that fires.
       route: '/__litro/agent/:agent/:session',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
     {
       route: '/__litro/agent/:agent/:session',
-      method: 'get',
+      method: 'GET',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
     {
@@ -123,7 +100,7 @@ export default defineNitroConfig({
       // itself must be declared here because the dev server reads handler
       // config before that hook fires.
       route: '/__litro/mcp/:agent',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/mcp-handler.ts'),
     },
     {
@@ -134,7 +111,7 @@ export default defineNitroConfig({
   ],
 
   // ─── Build-time Hooks ──────────────────────────────────────────────────────
-  // Nitro 2.x fires 'build:before' right before rollup starts.
+  // Nitro fires 'build:before' right before the bundler starts.
   // Config hooks are registered during createNitro() so they are ready when
   // build:before fires. Plugins are called directly (awaited) — they run their
   // scan/setup immediately rather than registering nested sub-hooks which would
@@ -159,6 +136,9 @@ export default defineNitroConfig({
       await agentsPlugin(nitro);
     },
   },
+
+  // Pinned in package.json. Without it, Nitro installs a bundler by itself.
+  builder: 'rolldown',
 
   compatibilityDate: '2026-02-28',
 

@@ -145,7 +145,7 @@ export default defineEventHandler(async () =&gt; {
 </div>
 <div>
 <p class="pane-label">Litro — server/api/posts.ts</p>
-<pre><code class="language-ts">import { defineEventHandler } from 'h3';
+<pre><code class="language-ts">import { defineEventHandler } from 'nitro/h3';
 export default defineEventHandler(async () =&gt; {
   return await db.getPosts();
 });</code></pre>

@@ -1,6 +1,6 @@
 # litro
 
-A fullstack web framework for [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components), powered by [Nitro](https://nitro.unjs.io).
+A fullstack web framework for [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components), powered by [Nitro](https://nitro.build).
 
 - **Framework adapters** — choose [Lit](https://lit.dev) (default), [FAST Element](https://www.fast.design/), or [Elena](https://elenajs.com/) via `--adapter`
 - **File-based routing** — `pages/index.ts` → `/`, `pages/blog/[slug].ts` → `/blog/:slug`

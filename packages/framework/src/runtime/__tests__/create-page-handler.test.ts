@@ -36,17 +36,10 @@ vi.mock('../../adapter/resolve.js', () => ({
   }),
 }));
 
-// Mock iterableToReadable to return a PassThrough that ends immediately.
-vi.mock('../../adapter/stream.js', async () => {
-  const { PassThrough } = await import('node:stream');
-  return {
-    iterableToReadable: vi.fn().mockImplementation(() => {
-      const pt = new PassThrough();
-      process.nextTick(() => pt.end());
-      return pt;
-    }),
-  };
-});
+// Mock pageStream to return a body without reading the render.
+vi.mock('../../adapter/stream.js', () => ({
+  pageStream: vi.fn(() => new ReadableStream()),
+}));
 
 // requestHeaders map — must be declared via vi.hoisted() so it is available
 // inside the vi.mock() factory, which is hoisted to the top of the file.
@@ -54,10 +47,9 @@ const { mockRequestHeaders } = vi.hoisted(() => ({
   mockRequestHeaders: { current: {} as Record<string, string> },
 }));
 
-vi.mock('h3', () => ({
+vi.mock('nitro/h3', () => ({
   defineEventHandler: (fn: Function) => fn,
   setResponseHeader: vi.fn(),
-  sendStream: vi.fn().mockResolvedValue(undefined),
   getRequestHeader: vi.fn((_: unknown, name: string) => mockRequestHeaders.current[name.toLowerCase()] ?? undefined),
   getRequestURL: vi.fn(() => new URL('http://localhost/')),
 }));
@@ -68,7 +60,7 @@ vi.mock('h3', () => ({
 
 import { buildShell } from '../shell.js';
 import { createPageHandler } from '../create-page-handler.js';
-import { setResponseHeader, getRequestHeader } from 'h3';
+import { setResponseHeader, getRequestHeader } from 'nitro/h3';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -519,10 +511,10 @@ describe('createPageHandler — Accept: application/json content negotiation', (
     );
   });
 
-  it('does NOT call buildShell or sendStream on JSON requests', async () => {
+  it('does NOT call buildShell or pageStream on JSON requests', async () => {
     mockRequestHeaders.current = { accept: 'application/json' };
-    const { sendStream } = await import('h3');
-    vi.mocked(sendStream).mockClear();
+    const { pageStream } = await import('../../adapter/stream.js');
+    vi.mocked(pageStream).mockClear();
 
     const handler = createPageHandler({
       route: makeRoute(),
@@ -532,7 +524,7 @@ describe('createPageHandler — Accept: application/json content negotiation', (
     await callHandlerWithResult(handler);
 
     expect(vi.mocked(buildShell)).not.toHaveBeenCalled();
-    expect(vi.mocked(sendStream)).not.toHaveBeenCalled();
+    expect(vi.mocked(pageStream)).not.toHaveBeenCalled();
   });
 
   it('also matches Accept header containing application/json among other types', async () => {
@@ -737,7 +729,6 @@ describe('createPageHandler — x-nitro-prerender header', () => {
     expect(lastHeader()).toBe('/__og/index.png,%2Fabout,%2Fblog%2Fa%2Cb');
     await callHandler(handler);
     expect(lastHeader()).toBe('/__og/index.png');
-    delete store.__litro_prerender_result__;
   });
 
   it('names only the OG image outside a static build', async () => {

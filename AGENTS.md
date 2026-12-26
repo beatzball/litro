@@ -166,8 +166,8 @@ branch here is unaffected.
 - Lit SSR docs: https://lit.dev/docs/ssr/overview/
 - FAST Element docs: https://www.fast.design/
 - Elena docs: https://elenajs.com/
-- Nitro docs: https://nitro.unjs.io
-- H3 docs: https://h3.unjs.io
+- Nitro docs: https://nitro.build
+- H3 docs: https://h3.dev
 - Vite docs: https://vite.dev/guide/
 
 ## Research & Decisions

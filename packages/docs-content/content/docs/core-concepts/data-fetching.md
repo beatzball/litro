@@ -90,7 +90,7 @@ export const pageData = definePageData(async () => ({
 Throw an H3 error to return a 404 or other error status:
 
 ```ts
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 
 export const pageData = definePageData(async (event) => {
   const slug = event.context.params?.slug ?? '';
