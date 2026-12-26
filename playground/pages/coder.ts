@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
 import { agentSession, hydrateUIResult } from '@beatzball/litro-agent/client';
 import { pageReset } from '@beatzball/litro/runtime/page-reset.js';
@@ -65,8 +65,6 @@ export class CoderPage extends LitElement {
     } catch (error) { this.message = (error as Error).message; }
   }
 
-  // `nothing`, not '': after hydration Lit loses later text in a binding that
-  // was an empty string on the server.
   override render() {
     return html`<h1>Run code</h1>
       <p>Run a command in a session microVM. The Node.js machine has no internet access.</p>
@@ -78,7 +76,7 @@ export class CoderPage extends LitElement {
       <label for="command">Command</label>
       <textarea id="command">["node", "-e", "console.log(1+1)"]</textarea>
       <button ?disabled=${this.busy} @click=${() => this.run()}>Run</button>
-      <p role="status">${this.message || nothing}</p><div id="output"></div>`;
+      <p role="status">${this.message}</p><div id="output"></div>`;
   }
 }
 export default CoderPage;
