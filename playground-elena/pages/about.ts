@@ -22,4 +22,6 @@ export class AboutPage extends Elena(HTMLElement) {
 
 AboutPage.define();
 
+export const routeMeta = { title: 'About &amp; more' };
+
 export default AboutPage;

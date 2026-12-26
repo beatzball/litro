@@ -956,3 +956,163 @@ describe('LitroRouter — keepServerPage', () => {
     expect(scrollIntoViewTargets.map(e => e.id)).toEqual(['deep']);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Document title (issue 361)
+// ---------------------------------------------------------------------------
+
+describe('LitroRouter — document title', () => {
+  let outlet: HTMLElement;
+  let count = 0;
+  let listeners: AbortController;
+
+  /** Defines a page element and returns its tag. */
+  function page(hooks: object = {}): string {
+    const tag = `title-page-${++count}`;
+    const c = class extends HTMLElement {};
+    Object.defineProperties(c.prototype, Object.getOwnPropertyDescriptors(hooks));
+    customElements.define(tag, c);
+    return tag;
+  }
+  const shows = (tag: string): Promise<void> =>
+    vi.waitFor(() => {
+      const el = outlet.querySelector(tag);
+      if (!el || el.hasAttribute('hidden')) throw new Error(`${tag} is not on screen`);
+    });
+  /** Starts on `/`, a page with no title, whose HTML said "First page". */
+  async function start(routes: Array<{ path: string; component: string; title?: string }>, options = {}): Promise<void> {
+    const home = page();
+    new LitroRouter(outlet, options).setRoutes([{ path: '/', component: home }, ...routes]);
+    await shows(home);
+  }
+
+  beforeEach(() => {
+    listeners = new AbortController();
+    const add = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, fn: EventListener, options?: object) =>
+      add(type, fn, { ...options, signal: listeners.signal })) as typeof window.addEventListener);
+    history.replaceState(null, '', '/');
+    document.title = 'First page';
+    outlet = document.createElement('div');
+    document.body.appendChild(outlet);
+  });
+  afterEach(() => {
+    listeners.abort();
+    vi.mocked(window.addEventListener).mockRestore();
+    outlet.remove();
+    document.querySelectorAll('#_litro_announce').forEach(e => e.remove());
+  });
+
+  it('keeps the title of the HTML on the first load', async () => {
+    history.replaceState(null, '', '/about');
+    const about = page();
+    new LitroRouter(outlet, { defaultTitle: 'Litro' }).setRoutes([{ path: '/about', component: about, title: 'Route' }]);
+    await shows(about);
+    expect(document.title).toBe('First page');
+  });
+
+  it('uses the title of the route, and announces it for a page with no heading', async () => {
+    const about = page();
+    await start([{ path: '/about', component: about, title: 'About' }]);
+    LitroRouter.go('/about');
+    await shows(about);
+    expect(document.title).toBe('About');
+    await vi.waitFor(() => expect(document.getElementById('_litro_announce')!.textContent).toBe('About'));
+  });
+
+  it('prefers the seoTitle that the page fetched', async () => {
+    const post = page({
+      async onBeforeEnter(this: { serverData?: unknown }) {
+        this.serverData = { seoTitle: 'A post' };
+      },
+    });
+    await start([{ path: '/post', component: post, title: 'Blog' }]);
+    LitroRouter.go('/post');
+    await shows(post);
+    expect(document.title).toBe('A post');
+  });
+
+  it.each([null, 'text', [], { seoTitle: 7 }])('uses the title of the route when the data is %j', async (data) => {
+    const post = page({
+      onBeforeEnter(this: { serverData?: unknown }) {
+        this.serverData = data;
+      },
+    });
+    await start([{ path: '/post', component: post, title: 'Blog' }]);
+    LitroRouter.go('/post');
+    await shows(post);
+    expect(document.title).toBe('Blog');
+  });
+
+  it('gives a page with no title the default one', async () => {
+    const plain = page();
+    await start([{ path: '/plain', component: plain }], { defaultTitle: 'Litro' });
+    LitroRouter.go('/plain');
+    await shows(plain);
+    expect(document.title).toBe('Litro');
+  });
+
+  it('leaves the title alone when neither the page nor the outlet has one', async () => {
+    const plain = page();
+    await start([{ path: '/plain', component: plain }]);
+    LitroRouter.go('/plain');
+    await shows(plain);
+    expect(document.title).toBe('First page');
+  });
+
+  it.each(['onBeforeEnter', 'connectedCallback'])('does not replace a title that the page sets in %s', async (hook) => {
+    const own = page({
+      [hook]() {
+        document.title = 'Set by the page';
+      },
+    });
+    await start([{ path: '/own', component: own, title: 'Route' }], { defaultTitle: 'Litro' });
+    LitroRouter.go('/own');
+    await shows(own);
+    expect(document.title).toBe('Set by the page');
+  });
+
+  it('decodes character references as a <title> element does, and nothing else', async () => {
+    const about = page();
+    await start([{ path: '/about', component: about, title: 'Q &amp; A <b>&lt;1&gt;</b>' }]);
+    LitroRouter.go('/about');
+    await shows(about);
+    expect(document.title).toBe('Q & A <b><1></b>');
+  });
+
+  it('follows back and forward', async () => {
+    const about = page();
+    const blog = page();
+    await start([
+      { path: '/about', component: about, title: 'About' },
+      { path: '/blog', component: blog, title: 'Blog' },
+    ]);
+    LitroRouter.go('/about');
+    await shows(about);
+    LitroRouter.go('/blog');
+    await shows(blog);
+    history.back();
+    await shows(about);
+    expect(document.title).toBe('About');
+    history.forward();
+    await shows(blog);
+    expect(document.title).toBe('Blog');
+  });
+
+  it('ignores a page that a newer navigation has overtaken', async () => {
+    let release!: () => void;
+    const slow = page({ onBeforeEnter: () => new Promise<void>(resolve => (release = resolve)) });
+    const fast = page();
+    await start([
+      { path: '/slow', component: slow, title: 'Slow' },
+      { path: '/fast', component: fast, title: 'Fast' },
+    ]);
+    LitroRouter.go('/slow');
+    await vi.waitFor(() => expect(release).toBeDefined());
+    LitroRouter.go('/fast');
+    await shows(fast);
+    release();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(document.title).toBe('Fast');
+  });
+});

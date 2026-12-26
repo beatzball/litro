@@ -17,7 +17,7 @@
  */
 
 import { FASTElement } from '@microsoft/fast-element';
-import { serverRenderFailed } from '../../../runtime/page-data.js';
+import { defaultTitle, serverRenderFailed } from '../../../runtime/page-data.js';
 import type { LitroRouter, Route } from '@beatzball/litro-router';
 
 export class LitroOutlet extends FASTElement {
@@ -44,7 +44,10 @@ export class LitroOutlet extends FASTElement {
       // Mount the router after the element is connected to the DOM.
       // Dynamic import keeps litro-router out of server bundles.
       void import('@beatzball/litro-router').then(({ LitroRouter }) => {
-        this.router = new LitroRouter(this, { keepServerPage: !serverRenderFailed(this) });
+        this.router = new LitroRouter(this, {
+          keepServerPage: !serverRenderFailed(this),
+          defaultTitle: defaultTitle(this),
+        });
         this.router.setRoutes(this._routes);
       });
     }

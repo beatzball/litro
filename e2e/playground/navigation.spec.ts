@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { titleFollowsNavigation } from '../_shared/page-title.js';
 
 test('client navigation between pages does not cause full reload', async ({ page }) => {
   // Register before goto so the initial page load is counted (fullReloadCount = 1).
@@ -81,4 +82,8 @@ test('browser forward navigates after back', async ({ page }) => {
 
   await page.goForward();
   await expect(page).toHaveURL(/\/blog$/);
+});
+
+test('the tab title follows navigation, back and forward', async ({ page }) => {
+  await titleFollowsNavigation(page, { path: '/blog', title: 'Blog & more' });
 });

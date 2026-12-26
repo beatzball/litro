@@ -35,4 +35,6 @@ export class BlogIndexPage extends LitElement {
   }
 }
 
+export const routeMeta = { title: 'Blog &amp; more' };
+
 export default BlogIndexPage;
