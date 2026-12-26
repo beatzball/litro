@@ -33,6 +33,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { scanAndWriteClientRoutes } from '../plugins/pages.js';
 import { parsePortArg, resolvePort } from './port.js';
+import { nitroV2Message } from './check-nitro.js';
 import { docsCommand } from './docs.js';
 import { mcpAppCommand } from './mcp-app.js';
 import { mcpCommand } from './mcp-serve.js';
@@ -70,6 +71,14 @@ const viteBuildScript = fileURLToPath(new URL('./vite-build.js', import.meta.url
 
 function runClientBuild(): ReturnType<typeof spawn> {
   return run(`"${process.execPath}"`, [`"${viteBuildScript}"`]);
+}
+
+if (command === 'dev' || command === 'build' || command === 'generate') {
+  const message = await nitroV2Message(cwd);
+  if (message) {
+    console.error(`[litro] ${message}`);
+    process.exit(1);
+  }
 }
 
 switch (command) {

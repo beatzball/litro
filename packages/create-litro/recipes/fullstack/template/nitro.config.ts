@@ -19,7 +19,6 @@ export default defineConfig({
   serverDir: 'server',
 
   // publicAssets.dir is resolved relative to the app folder.
-  // Use '../dist/client' (not 'dist/client') to reach <rootDir>/dist/client.
   publicAssets: [
     { dir: 'dist/client', baseURL: '/_litro/' },
     { dir: 'public',      baseURL: '/',        maxAge: 0 },

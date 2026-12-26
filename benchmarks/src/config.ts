@@ -47,7 +47,7 @@ export const APPS_DIR = new URL('../apps/', import.meta.url).pathname;
  * the app's own node_modules and leaves out the ones that are not installed.
  */
 const LITRO_CORE_PKGS = ['@beatzball/litro', '@beatzball/litro-router'] as const;
-const LITRO_BUILD_PKGS = ['nitropack', 'vite'] as const;
+const LITRO_BUILD_PKGS = ['nitro', 'rolldown', 'vite'] as const;
 const LITRO_VERSION_PKGS = [
   ...LITRO_CORE_PKGS,
   'lit',

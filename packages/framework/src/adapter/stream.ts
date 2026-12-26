@@ -3,7 +3,7 @@
  *
  * Converts an AsyncIterable<string> (the common output of all adapter
  * renderPage() implementations) into a Node.js Readable stream for use
- * with Nitro's sendStream().
+ * with a web Response.
  *
  * This replaces the direct dependency on @lit-labs/ssr's RenderResultReadable,
  * which was Lit-specific. The adapter now returns a standard AsyncIterable

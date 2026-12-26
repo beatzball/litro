@@ -10,7 +10,7 @@
  *
  *   import { ogPrerenderHook } from '@beatzball/litro/plugins/og';
  *
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     hooks: {
  *       'prerender:routes': ogPrerenderHook(),
  *       'build:before': async (nitro) => { ... },

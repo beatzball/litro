@@ -19,6 +19,9 @@
     "access": "public"
   },
   "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "bin": {
     "create-litro": "./dist/src/index.js"
   },

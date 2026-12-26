@@ -38,7 +38,7 @@ import type { Nitro } from 'nitro/types';
  *   devHandlers.
  *
  * Usage in nitro.config.ts:
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     plugins: ['./node_modules/litro/dist/plugins/vite-dev.js'],
  *     // or, in the playground monorepo:
  *     plugins: ['../packages/framework/dist/plugins/vite-dev.js'],

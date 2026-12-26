@@ -2,6 +2,9 @@
   "name": "@beatzball/litro-agent",
   "version": "0.8.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "types": "./dist/index.d.ts",
   "description": "Filesystem-first agent layer for Litro apps: tools that return server-rendered web components, durable NDJSON session streams, pluggable model providers. Deploys anywhere Nitro deploys.",
   "license": "Apache-2.0",

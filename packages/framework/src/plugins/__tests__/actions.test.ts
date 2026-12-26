@@ -79,7 +79,7 @@ describe('actionsPlugin', () => {
     const stubPath = join(rootDir, 'server', 'stubs', 'action-manifest.ts');
     const before = (await stat(stubPath)).mtimeMs;
     // A rescan with unchanged inputs must not rewrite the stub files —
-    // they live inside Nitro's watched srcDir and rewriting them re-triggers
+    // they live inside Nitro's watched serverDir and rewriting them re-triggers
     // dev:reload in an infinite loop.
     const reload = nitro.hooks.hook.mock.calls.find((c) => c[0] === 'dev:reload')![1] as () => Promise<void>;
     await reload();

@@ -1,4 +1,4 @@
-import { createApp, createRouter, defineEventHandler, getRouterParam, toNodeListener } from 'h3';
+import { H3, defineEventHandler, getRouterParam, toNodeHandler } from 'h3';
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,25 +37,24 @@ async function loadFixtures(): Promise<void> {
   console.log(`Loaded ${items.size} items, ${users.size} users`);
 }
 
-const app = createApp();
-const router = createRouter();
+const app = new H3();
 
-router.get('/v0/topstories.json', defineEventHandler(() => {
+app.get('/v0/topstories.json', defineEventHandler(() => {
   return JSON.parse(topStories);
 }));
 
-router.get('/v0/askstories.json', defineEventHandler(() => {
+app.get('/v0/askstories.json', defineEventHandler(() => {
   return JSON.parse(askStories);
 }));
 
-router.get('/v0/showstories.json', defineEventHandler(() => {
+app.get('/v0/showstories.json', defineEventHandler(() => {
   return JSON.parse(showStories);
 }));
 
 // H3 router captures :id without the .json suffix — the real Firebase API
 // uses /item/12345.json where .json is literal. Use a wildcard param to
 // capture the full "12345.json" segment, then strip the suffix.
-router.get('/v0/item/**:path', defineEventHandler((event) => {
+app.get('/v0/item/**:path', defineEventHandler((event) => {
   const raw = getRouterParam(event, 'path') ?? '';
   const id = raw.replace(/\.json$/, '');
   const data = items.get(id);
@@ -63,7 +62,7 @@ router.get('/v0/item/**:path', defineEventHandler((event) => {
   return JSON.parse(data);
 }));
 
-router.get('/v0/user/**:path', defineEventHandler((event) => {
+app.get('/v0/user/**:path', defineEventHandler((event) => {
   const raw = getRouterParam(event, 'path') ?? '';
   const id = raw.replace(/\.json$/, '');
   const data = users.get(id);
@@ -71,11 +70,9 @@ router.get('/v0/user/**:path', defineEventHandler((event) => {
   return JSON.parse(data);
 }));
 
-app.use(router);
-
 async function main(): Promise<void> {
   await loadFixtures();
-  const server = createServer(toNodeListener(app));
+  const server = createServer(toNodeHandler(app));
   server.listen(PORT, () => {
     console.log(`Mock HN API server ready on http://localhost:${PORT}`);
   });

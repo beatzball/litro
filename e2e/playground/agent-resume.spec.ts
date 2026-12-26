@@ -62,7 +62,7 @@ let stdoutBuf = '';
 let stderrBuf = '';
 
 /** Spawns `litro dev --port 3052` in `playground/`, in its own process
- *  group (`detached: true`) -- Nitro's dev CLI forks a nitropack child
+ *  group (`detached: true`) -- Nitro's dev CLI forks a child
  *  process that does NOT share a pid with the top-level `node cli/index.js`
  *  process but DOES inherit its process group, so a plain `proc.kill()`
  *  would leave that child (and its listening socket) running. Killing the

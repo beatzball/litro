@@ -252,7 +252,7 @@ export default createAgentHandler(agentEntries, agentConfig);
 async function writeStub(rootDir: string, relPath: string, content: string): Promise<void> {
   const abs = resolve(rootDir, relPath);
   await mkdir(join(abs, '..'), { recursive: true });
-  // Skip identical writes: server/stubs/ sits inside Nitro's watched srcDir,
+  // Skip identical writes: server/stubs/ sits inside Nitro's watched serverDir,
   // so an unconditional write on every dev:reload re-triggers the watcher and
   // the dev server reload-loops forever.
   try {

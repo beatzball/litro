@@ -308,6 +308,7 @@ export function renderDockerignore(): string {
 dist
 .output
 .nitro
+.wrangler
 routes.generated.ts
 server/stubs
 *.tsbuildinfo

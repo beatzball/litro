@@ -23,7 +23,7 @@
  */
 
 import type { Nitro } from 'nitro/types';
-import { resolve, join, relative } from 'pathe';
+import { basename, resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
 import { clientFilesWithFetchers } from './client-fetchers.js';
@@ -197,7 +197,7 @@ async function writeClientRoutes(rootDir: string, content: string): Promise<void
 }
 
 /** Write only when content differs. Generated files that live inside
- *  Nitro's watched srcDir (server/stubs/) re-trigger dev:reload when their
+ *  Nitro's watched serverDir (server/stubs/) re-trigger dev:reload when their
  *  mtime changes — an unconditional rewrite on every rescan turns any single
  *  reload into an infinite reload loop. */
 async function writeIfChanged(absPath: string, content: string): Promise<void> {
@@ -280,10 +280,39 @@ async function writeServerManifest(rootDir: string, content: string): Promise<vo
  *   import pagesPlugin from './plugins/pages';
  *   // or from '@beatzball/litro/plugins' once the package is built
  *
- *   export default defineNitroConfig({
+ *   export default defineConfig({
  *     plugins: ['./plugins/vite-dev.ts', pagesPlugin],
  *   });
  */
+/**
+ * Makes `modules` run before everything else on the server.
+ *
+ * The Nitro `polyfills` list puts them first in the entry. In a build that is
+ * not enough: Nitro puts all code of one npm package in one file, and that file
+ * imports its own dependencies first. The DOM shim of `@microsoft/fast-ssr`
+ * then runs after `@microsoft/fast-element`, which needs it, and the server
+ * does not start. So each of these modules also gets a file of its own.
+ */
+async function loadFirst(nitro: Nitro, modules: string[]): Promise<void> {
+  if (modules.length === 0) return;
+  nitro.options.polyfills.push(...modules);
+  const names = modules.map(id => `/${basename(id)}`);
+  nitro.hooks.hook('build:config', (_nitro, { rolldown }) => {
+    for (const output of [rolldown?.output ?? []].flat()) {
+      const splitting = output.codeSplitting;
+      if (typeof splitting !== 'object') continue;
+      splitting.groups = [
+        {
+          name: '_litro-shims',
+          test: (id: string) => names.some(name => id.replace(/\\/g, '/').endsWith(name)),
+          priority: 100,
+        },
+        ...(splitting.groups ?? []),
+      ];
+    }
+  });
+}
+
 /**
  * The Litro page scanner plugin.
  *
@@ -382,6 +411,8 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // ---------------------------------------------------------------------------
   // Core scan function — called both at build time and on dev reload
   // ---------------------------------------------------------------------------
+  await loadFirst(nitro, (await resolveAdapter()).serverPolyfills?.() ?? []);
+
   async function runScan(): Promise<void> {
     const rootDir = nitro.options.rootDir;
     const pagesDir = resolve(rootDir, 'pages');
@@ -403,10 +434,6 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     // the shim registry as a side effect of `.define()` during page module
     // evaluation.
     const adapter = await resolveAdapter();
-    // Checked for each scan, because a dev reload runs this again.
-    for (const id of adapter.serverPolyfills?.() ?? []) {
-      if (!nitro.options.polyfills.includes(id)) nitro.options.polyfills.push(id);
-    }
     const preamble =
       (adapter.manifestPreamble?.() ?? '') +
       (await appVersionStatement()) +

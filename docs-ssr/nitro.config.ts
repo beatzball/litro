@@ -14,7 +14,7 @@ export default defineConfig({
   publicAssets: [
     { dir: 'dist/client',                                      baseURL: '/_litro/' },
     // Reuse docs/ public directory — no duplicate static assets.
-    // Paths resolve relative to srcDir ('server'), so '../..' goes up to the repo root.
+    // Paths resolve relative to the folder of this file.
     { dir: '../docs/public',                                   baseURL: '/',                  maxAge: 0 },
     { dir: CONTENT_DIR,                                           baseURL: '/content/',          maxAge: 86400 },
     { dir: 'node_modules/@shoelace-style/shoelace/dist/assets', baseURL: '/shoelace/assets/', maxAge: 604800 },
