@@ -24,12 +24,18 @@
  * builds, and then PARSES the emitted client bundle. A bundle that does not
  * parse is a dead site, no matter what the build said.
  *
+ * An app that builds a server is started too, and has to answer. A server
+ * bundle can name a module that the app does not have, and only Node finds
+ * that out: every new Elena app built green and stopped on its first start
+ * (issue 378).
+ *
  * Usage:
  *   node scripts/verify-scaffolded-apps.mjs            # all variants
  *   node scripts/verify-scaffolded-apps.mjs --keep     # keep the temp dir
  *   node scripts/verify-scaffolded-apps.mjs --only starlight:lit
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, posix } from 'node:path';
@@ -418,6 +424,63 @@ function run(cmd, cmdArgs, cwd, label) {
   }
 }
 
+/** A port that nothing listens on right now. */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
+}
+
+/**
+ * Starts the built server, asks for the home page, and stops the server.
+ * Returns what went wrong, or null.
+ */
+async function serverProblem(entry, cwd) {
+  const port = await freePort();
+  const server = spawn(process.execPath, [entry], {
+    cwd,
+    env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: '', NITRO_HOST: '' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  server.stdout.on('data', (chunk) => (log += chunk));
+  server.stderr.on('data', (chunk) => (log += chunk));
+  let stopped = false;
+  const exit = new Promise((done) => {
+    server.once('error', (err) => { log += err; stopped = true; done(); });
+    server.once('exit', () => { stopped = true; done(); });
+  });
+  const failed = (what) => `${what}\n${log.trim().slice(-3000)}`;
+  try {
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (stopped) return failed('The build succeeded, but the server stops when it starts.');
+      let res;
+      try {
+        res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(10_000) });
+      } catch {
+        await new Promise((done) => setTimeout(done, 100));
+        continue;
+      }
+      const html = await res.text();
+      if (res.status !== 200) return failed(`GET / answered ${res.status}.`);
+      if (!html.replace(/<!--.*?-->/gs, '').includes('Created using')) {
+        return failed('GET / answered 200, but the page has no <litro-footer> credit line, so it did not render.');
+      }
+      return null;
+    }
+    return failed('The server did not answer GET / in 30 seconds.');
+  } finally {
+    if (!stopped) server.kill('SIGKILL');
+    await exit;
+  }
+}
+
 const work = mkdtempSync(join(tmpdir(), 'litro-verify-'));
 console.log(`[verify] workspace: ${work}\n`);
 
@@ -744,6 +807,13 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
           `credit line is absent from ${serverDir}. The component was almost ` +
           `certainly tree-shaken out of the SSR module graph.`,
       });
+      continue;
+    }
+
+    const entry = join(serverDir, 'server/index.mjs');
+    const problem = existsSync(entry) ? await serverProblem(entry, dir) : `The build wrote no ${entry}.`;
+    if (problem) {
+      results.push({ id, status: 'SERVER-FAIL', detail: problem });
       continue;
     }
   }

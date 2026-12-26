@@ -41,27 +41,12 @@ upgrade that changes the wiring is a manual migration.
 
 Tracked in [issue 216](https://github.com/beatzball/litro/issues/216).
 
-### `fullstack` plus Elena writes a dead Server Actions file
-
-`--recipe fullstack --adapter elena` scaffolds `actions/demo.server.ts` and then
-leaves it **unwired and uncalled**. The Elena overlay replaces `nitro.config.ts`
-and `vite.config.ts` with versions that contain no action plugin, and replaces
-`pages/index.ts` with a page that never calls the action. Nothing warns you.
-
-The Lit build of the same recipe wires Server Actions correctly. Elena is the
-only adapter where the file is scaffolded without the plumbing that runs it.
-
-**Workaround:** delete `actions/demo.server.ts`, or add the action plugin to
-both config files yourself by copying the Lit template's versions. This will not
-be wired up — the Elena adapter is
-[deprecated](#elena-is-deprecated-and-is-removed-in-v1).
-
 ### No recipe scaffolds a sitemap, OG images or an agent
 
 | | fullstack | starlight | supernova | 11ty-blog |
 |---|---|---|---|---|
 | Agent | no | no | no | no |
-| Server Actions | Lit only | no | no | no |
+| Server Actions | yes | no | no | no |
 | OG images | no | no | no | no |
 | Sitemap route | no | no | no | no |
 
