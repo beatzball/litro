@@ -1,5 +1,12 @@
 # playground-fast
 
+## 0.0.32
+
+### Patch Changes
+
+- Updated dependencies [9cc01e1]
+  - @beatzball/litro@0.19.2
+
 ## 0.0.31
 
 ### Patch Changes

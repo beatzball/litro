@@ -1,5 +1,11 @@
 # litro
 
+## 0.19.2
+
+### Patch Changes
+
+- 9cc01e1: A Lit text binding that is `''`, `null` or `undefined` on the server now shows a later value. Before, the value went into an HTML comment and stayed invisible, for example an error message that starts empty. Apps need no change, and `${this.message || nothing}` is no longer necessary.
+
 ## 0.19.1
 
 ### Patch Changes
