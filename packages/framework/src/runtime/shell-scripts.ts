@@ -102,16 +102,48 @@ export const DEV_CONTENT_RELOAD_SCRIPT: ShellScript = {
     `(function(){var v=null;setInterval(function(){fetch('/_litro/_litro-version.json?_t='+Date.now()).then(function(r){return r.json()}).then(function(d){if(v===null){v=d.v}else if(v!==d.v){location.reload()}}).catch(function(){})},2500)})();`,
 };
 
+/**
+ * Dev-only refresh after an edit. Written only when `devRefresh` is set, which
+ * `createPageHandler()` does only under `litro dev` with the live entry.
+ *
+ * It loads Vite's dev client, which reloads the page when a file changes. Vite
+ * puts the client into a page only when Vite serves that page, and Nitro
+ * serves ours.
+ *
+ * The client alone is not enough. An edit to a page also makes Nitro replace
+ * the worker that Vite runs in, about 150 ms after Vite told the browser to
+ * reload. A request in that gap can stay without an answer, so the page hangs,
+ * or it loads without the client and never hears of an edit again.
+ *
+ * So the reload waits for the new worker. The text of the client holds a token
+ * that each Vite server makes for itself, and the script asks for it until it
+ * changes. Vite waits for the promise that a `vite:beforeFullReload` listener
+ * returns. An edit that only the browser code has restarts nothing, and then
+ * the page reloads after two seconds.
+ *
+ * The script does the same when the client does not load, does not connect or
+ * loses its connection. The client cannot find the new worker by itself: it
+ * asks over a WebSocket, and the worker starts Vite at the first HTTP request.
+ * There the page reloads only when the token changed, so a page behind a proxy
+ * without WebSockets does not reload forever.
+ */
+export const DEV_REFRESH_SCRIPT: ShellScript = {
+  fileName: 'litro-dev-refresh-e4e7c70f.js',
+  source:
+    `(function(){var u='/@vite/client',id;function get(ok,bad){fetch(u,{cache:'no-store',signal:AbortSignal.timeout(1000)}).then(function(r){if(!r.ok)throw r;return r.text()}).then(ok,bad)}function restarted(ms){var end=Date.now()+ms;return new Promise(function(done){(function again(){setTimeout(function(){get(function(t){if(t!==id)done(true);else if(Date.now()>=end)done(false);else again()},again)},50)})()})}function check(){restarted(0).then(function(yes){if(yes)location.reload()})}get(function(t){id=t},check);import(u).then(function(m){var on=0,h=m.createHotContext('/@litro/dev-refresh');h.on('vite:beforeFullReload',function(){return restarted(2000)});h.on('vite:ws:connect',function(){on=1});h.on('vite:ws:disconnect',check);setTimeout(function(){if(!on)check()},2000)},check)})();`,
+};
+
 /** Every script in the registry. The Vite plugin emits each one. */
 export const SHELL_SCRIPTS: readonly ShellScript[] = [
   DSD_POLYFILL,
   SKIP_LINK_SCRIPT,
   DEV_CONTENT_RELOAD_SCRIPT,
+  DEV_REFRESH_SCRIPT,
 ];
 
 /**
- * The scripts a production page can load as files. The dev content reload is
- * not one of them (production never writes it), so a build without its file
+ * The scripts a production page can load as files. The two dev scripts are not
+ * among them (production never writes them), so a build without their files
  * still counts as complete.
  */
 export const PRODUCTION_SHELL_SCRIPTS: readonly ShellScript[] = [DSD_POLYFILL, SKIP_LINK_SCRIPT];

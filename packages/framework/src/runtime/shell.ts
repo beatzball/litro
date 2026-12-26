@@ -30,6 +30,7 @@ import {
   DSD_POLYFILL,
   SKIP_LINK_SCRIPT,
   DEV_CONTENT_RELOAD_SCRIPT,
+  DEV_REFRESH_SCRIPT,
   scriptTag,
 } from './shell-scripts.js';
 import { DATA_FAILED_ATTRIBUTE } from './page-data.js';
@@ -88,6 +89,11 @@ export interface ShellOptions {
    * serves and hot-reloads the entry module directly (no pre-built bundle).
    */
   appScriptUrl?: string;
+  /**
+   * When true, the page reloads after an edit: see `DEV_REFRESH_SCRIPT`.
+   * `createPageHandler()` sets it only under `litro dev`.
+   */
+  devRefresh?: boolean;
   /**
    * URLs of module files to fetch early, as `<link rel="modulepreload">`
    * right before the app script tag. See runtime/preloads.ts.
@@ -207,6 +213,10 @@ export function buildShell(
     ? `\n  ${scriptTag(DEV_CONTENT_RELOAD_SCRIPT, { filesUrl })}`
     : '';
 
+  const devRefreshScript = options?.devRefresh
+    ? `\n  ${scriptTag(DEV_REFRESH_SCRIPT, { filesUrl })}`
+    : '';
+
   // Skip links go inside a labeled navigation landmark.
   //
   // WHY A LANDMARK. Bare anchors at the top of <body> sit outside every
@@ -264,7 +274,7 @@ export function buildShell(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title}</title>${dsdPolyfillBlock}${extraHead}${serverDataScript}${devReloadScript}
+  <title>${title}</title>${dsdPolyfillBlock}${extraHead}${serverDataScript}${devReloadScript}${devRefreshScript}
   <style>.skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;z-index:999}.skip-link:focus{position:fixed;top:0.5rem;left:50%;transform:translateX(-50%);width:auto;height:auto;padding:0.5rem 1.5rem;background:#fff;color:#23262f;border:2px solid currentColor;border-radius:0.375rem;font-size:0.875rem;font-weight:600;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.15)}.skip-link[hidden]{display:none}#_litro_main{outline:none}</style>
   ${scriptTag(SKIP_LINK_SCRIPT, { filesUrl, defer: true })}
 </head>
