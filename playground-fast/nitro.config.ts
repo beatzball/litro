@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset } from '../packages/framework/dist/config/presets.js';
 import pagesPlugin from '../packages/framework/dist/plugins/pages.js';
@@ -8,34 +8,22 @@ import agentsPlugin from '../packages/litro-agent/dist/plugin.js';
 // Tell the adapter resolver to use FAST instead of Lit.
 process.env.LITRO_ADAPTER = 'fast';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssrPreset(),
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
     {
-      dir: '../dist/client',
+      dir: 'dist/client',
       baseURL: '/_litro/',
     },
     {
-      dir: '../public',
+      dir: 'public',
       baseURL: '/',
       maxAge: 0,
     },
   ],
-
-  // FAST Element uses decorators (@attr, @observable) that need esbuild config.
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
@@ -70,6 +58,8 @@ export default defineNitroConfig({
       await agentsPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2026-02-28',
 

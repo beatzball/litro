@@ -16,7 +16,7 @@ import { createServer, type Server } from 'node:http';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { createApp, createRouter, toNodeListener } from 'h3';
+import { createApp, createRouter, toNodeListener } from 'nitro/h3';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { defineAgent } from '../index.js';
@@ -167,6 +167,17 @@ describe('the Origin gate', () => {
     const res = await initialize(running.url, { origin: 'http://localhost:6274' });
     expect(res.status).toBe(200);
     expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:6274');
+  });
+
+  it('sends the CORS headers with an error the SDK answers itself', async () => {
+    const res = await fetch(running.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', origin: 'http://localhost:6274' },
+      body: '{ not json',
+    });
+    expect(res.status).toBe(400);
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:6274');
+    expect(res.headers.get('vary')).toBe('origin');
   });
 
   it('NEVER sends a wildcard CORS header, on any answer', async () => {

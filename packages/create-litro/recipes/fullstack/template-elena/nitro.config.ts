@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset, ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
@@ -13,14 +13,14 @@ const mode = process.env.LITRO_MODE ?? 'server';
 // Tell the adapter resolver to use Elena.
 process.env.LITRO_ADAPTER = 'elena';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...(mode === 'static' ? ssgPreset() : ssrPreset()),
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: '/_litro/' },
-    { dir: '../public',      baseURL: '/',        maxAge: 0 },
+    { dir: 'dist/client', baseURL: '/_litro/' },
+    { dir: 'public',      baseURL: '/',        maxAge: 0 },
   ],
 
   // Elena does not use legacy decorators — no special esbuild config needed.
@@ -43,6 +43,8 @@ export default defineNitroConfig({
       await ssgPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2025-01-01',
 

@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset, ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
@@ -8,30 +8,19 @@ import contentPlugin from '@beatzball/litro/content/plugin';
 
 const mode = process.env.LITRO_MODE ?? 'server';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...(mode === 'static' ? ssgPreset() : ssrPreset()),
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: '/_litro/' },
-    { dir: '../public',      baseURL: '/',        maxAge: 0 },
+    { dir: 'dist/client', baseURL: '/_litro/' },
+    { dir: 'public',      baseURL: '/',        maxAge: 0 },
     // Serve co-located content images at their natural paths
-    { dir: '../content',     baseURL: '/content/', maxAge: 86400 },
+    { dir: 'content',     baseURL: '/content/', maxAge: 86400 },
   ],
 
-  externals: { inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'] },
-
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
+  noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
@@ -49,6 +38,8 @@ export default defineNitroConfig({
       await ssgPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2025-01-01',
 

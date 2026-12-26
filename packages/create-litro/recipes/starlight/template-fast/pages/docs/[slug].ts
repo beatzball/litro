@@ -1,7 +1,7 @@
 import { html, css, when } from '@microsoft/fast-element';
 import { LitroPage } from '@beatzball/litro/adapter/fast/page';
 import { definePageData } from '@beatzball/litro';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { siteConfig } from '../../server/starlight.config.js';

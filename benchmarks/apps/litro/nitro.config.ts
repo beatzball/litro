@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
@@ -7,10 +7,10 @@ import ssgPlugin from '@beatzball/litro/plugins/ssg';
 
 const ssg = ssgPreset();
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssg,
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   prerender: {
     ...ssg.prerender,
@@ -42,22 +42,11 @@ export default defineNitroConfig({
   },
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: '/_litro/' },
-    { dir: '../public', baseURL: '/', maxAge: 0 },
+    { dir: 'dist/client', baseURL: '/_litro/' },
+    { dir: 'public', baseURL: '/', maxAge: 0 },
   ],
 
-  externals: { inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'] },
-
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
+  noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
@@ -74,6 +63,8 @@ export default defineNitroConfig({
       await ssgPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2025-01-01',
 

@@ -97,7 +97,6 @@
   "dependencies": {
     "@beatzball/litro": "workspace:^",
     "fast-glob": "^3.3.3",
-    "h3": "^1.15.6",
     "parse5": "^8.1.1",
     "pathe": "^1.1.2"
   },
@@ -107,7 +106,7 @@
     "@microsoft/fast-ssr": "^1.0.0-beta.1",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "lit": "^3.2.1",
-    "nitropack": "^2.13.4"
+    "nitro": "^3.0.26122300"
   },
   "peerDependenciesMeta": {
     "@lit-labs/ssr": {
@@ -133,7 +132,7 @@
     "@modelcontextprotocol/sdk": "^1.31.0",
     "jsdom": "^25.0.0",
     "lit": "^3.2.1",
-    "nitropack": "^2.13.4",
+    "nitro": "^3.0.26122300",
     "typescript": "^5.7.3",
     "vitest": "^2.1.8"
   }

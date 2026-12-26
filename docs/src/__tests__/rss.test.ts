@@ -28,7 +28,7 @@ vi.mock('h3', () => ({
 // ---------------------------------------------------------------------------
 
 import { getPosts } from 'litro:content';
-import { setResponseHeader } from 'h3';
+import { setResponseHeader } from 'nitro/h3';
 import handler from '../../server/routes/blog/rss.xml.js';
 
 // ---------------------------------------------------------------------------

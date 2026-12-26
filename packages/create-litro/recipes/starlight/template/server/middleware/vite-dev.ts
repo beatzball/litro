@@ -19,11 +19,11 @@
  *   BEFORE the router, giving Vite first access to every request.
  *
  * Bundle size:
- *   Nitro's Rollup replaces process.dev with false in production builds.
+ *   Nitro's Rollup replaces import.meta.dev with false in production builds.
  *   DCE then eliminates the entire handler body — including the dynamic
  *   import('vite') call — so vite is NOT copied to the production output.
  */
-import { defineEventHandler, fromNodeMiddleware } from 'h3';
+import { defineEventHandler, fromNodeMiddleware } from 'nitro/h3';
 import { litroViteDevConfig, warmupLitroViteServer } from '@beatzball/litro/runtime/vite-dev.js';
 
 // Singleton: initialize once on the first dev request, then reuse.
@@ -32,12 +32,11 @@ import { litroViteDevConfig, warmupLitroViteServer } from '@beatzball/litro/runt
 let viteHandlerPromise: Promise<ReturnType<typeof fromNodeMiddleware>> | null = null;
 
 export default defineEventHandler(async (event) => {
-  // process.dev is a Rollup-defined constant: true in dev, false in prod.
+  // import.meta.dev is a Rollup-defined constant: true in dev, false in prod.
   // In production, Rollup constant-folds this to `if (true) return;` and
   // DCE removes everything below — including import('vite') — so vite is
   // never included in the production bundle.
-  // At runtime in dev, NITRO_DEV_WORKER_ID is a belt-and-suspenders guard.
-  if (!process.dev || !process.env.NITRO_DEV_WORKER_ID) return;
+  if (!import.meta.dev) return;
 
   if (!viteHandlerPromise) {
     // Extract Nitro's underlying HTTP server from the first request's socket.

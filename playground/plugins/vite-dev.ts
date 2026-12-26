@@ -32,7 +32,7 @@ export default async function viteDevPlugin(nitro: Nitro): Promise<void> {
   // push entries into nitro.options.devHandlers.
   nitro.hooks.hook('nitro:init', async () => {
     // Dynamic imports so these modules are never required in production bundles.
-    const { fromNodeMiddleware } = await import('h3');
+    const { fromNodeMiddleware } = await import('nitro/h3');
     const { createServer: createViteServer } = await import('vite');
 
     const viteServer = await createViteServer({

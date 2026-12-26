@@ -38,7 +38,7 @@
  * boundaries: this package must not import framework plugin internals).
  * Keep both in sync by hand if the convention ever changes.
  */
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import fastGlob from 'fast-glob';
 import { resolve, join, relative, basename, dirname, extname } from 'pathe';
 import { writeFile, mkdir, readFile, stat } from 'node:fs/promises';

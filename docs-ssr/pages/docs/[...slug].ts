@@ -3,7 +3,7 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { customElement } from 'lit/decorators.js';
 import { LitroPage, pageReset } from '@beatzball/litro/runtime';
 import { definePageData } from '@beatzball/litro';
-import { createError } from 'h3';
+import { createError } from 'nitro/h3';
 import type { Post } from 'litro:content';
 import { getPosts } from 'litro:content';
 import { previewPosts, isPreview } from '../../server/utils/preview.js';
