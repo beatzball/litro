@@ -24,17 +24,20 @@
  * builds, and then PARSES the emitted client bundle. A bundle that does not
  * parse is a dead site, no matter what the build said.
  *
+ * An app that builds a server is started too, and has to answer. A server
+ * bundle can name a module that the app does not have, and only Node finds
+ * that out: every new Elena app built green and stopped on its first start
+ * (issue 378).
+ *
  * Usage:
  *   node scripts/verify-scaffolded-apps.mjs            # all variants
  *   node scripts/verify-scaffolded-apps.mjs --keep     # keep the temp dir
  *   node scripts/verify-scaffolded-apps.mjs --only starlight:lit
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
-import { once } from 'node:events';
 import { createServer } from 'node:net';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { setTimeout as delay } from 'node:timers/promises';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -411,34 +414,6 @@ function firstMarker(order, re) {
 const onlyIdx = args.indexOf('--only');
 const only = onlyIdx !== -1 ? args[onlyIdx + 1] : null;
 
-/** Starts a built server on a free port and asks for `/`. Returns what went wrong. */
-async function openHomePage(entry, cwd) {
-  const probe = createServer().listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address();
-  probe.close();
-
-  let log = '';
-  const child = spawn(process.execPath, [entry], {
-    cwd,
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production' },
-  });
-  child.stdout.on('data', (chunk) => (log += chunk));
-  child.stderr.on('data', (chunk) => (log += chunk));
-  try {
-    for (let i = 0; i < 100 && child.exitCode === null; i++) {
-      await delay(100);
-      const page = await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined);
-      if (!page) continue;
-      const html = await page.text();
-      return page.status === 200 && html.includes('</html>') ? undefined : `GET / answered ${page.status}\n${log}`;
-    }
-    return `The server did not answer.\n${log}`;
-  } finally {
-    child.kill();
-  }
-}
-
 function run(cmd, cmdArgs, cwd, label) {
   try {
     execFileSync(cmd, cmdArgs, { cwd, stdio: 'pipe', encoding: 'utf-8' });
@@ -446,6 +421,63 @@ function run(cmd, cmdArgs, cwd, label) {
   } catch (err) {
     const out = `${err.stdout ?? ''}${err.stderr ?? ''}`.trim();
     return { ok: false, error: `${label} failed:\n${out.slice(-3000)}` };
+  }
+}
+
+/** A port that nothing listens on right now. */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
+}
+
+/**
+ * Starts the built server, asks for the home page, and stops the server.
+ * Returns what went wrong, or null.
+ */
+async function serverProblem(entry, cwd) {
+  const port = await freePort();
+  const server = spawn(process.execPath, [entry], {
+    cwd,
+    env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: '', NITRO_HOST: '' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  server.stdout.on('data', (chunk) => (log += chunk));
+  server.stderr.on('data', (chunk) => (log += chunk));
+  let stopped = false;
+  const exit = new Promise((done) => {
+    server.once('error', (err) => { log += err; stopped = true; done(); });
+    server.once('exit', () => { stopped = true; done(); });
+  });
+  const failed = (what) => `${what}\n${log.trim().slice(-3000)}`;
+  try {
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (stopped) return failed('The build succeeded, but the server stops when it starts.');
+      let res;
+      try {
+        res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(10_000) });
+      } catch {
+        await new Promise((done) => setTimeout(done, 100));
+        continue;
+      }
+      const html = await res.text();
+      if (res.status !== 200) return failed(`GET / answered ${res.status}.`);
+      if (!html.replace(/<!--.*?-->/gs, '').includes('Created using')) {
+        return failed('GET / answered 200, but the page has no <litro-footer> credit line, so it did not render.');
+      }
+      return null;
+    }
+    return failed('The server did not answer GET / in 30 seconds.');
+  } finally {
+    if (!stopped) server.kill('SIGKILL');
+    await exit;
   }
 }
 
@@ -777,6 +809,13 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
       });
       continue;
     }
+
+    const entry = join(serverDir, 'server/index.mjs');
+    const problem = existsSync(entry) ? await serverProblem(entry, dir) : `The build wrote no ${entry}.`;
+    if (problem) {
+      results.push({ id, status: 'SERVER-FAIL', detail: problem });
+      continue;
+    }
   }
 
   // The card grid is the second thing a tree-shaken registration empties, and
@@ -914,17 +953,6 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
         });
         continue;
       }
-    }
-  }
-
-  // A server can build and still stop while it loads, for example on an import
-  // that nothing provides. fullstack:elena did that in every release up to 0.19.
-  const server = join(dir, 'dist/server/server/index.mjs');
-  if (existsSync(server)) {
-    const failure = await openHomePage(server, dir);
-    if (failure) {
-      results.push({ id, status: 'SERVER-DOES-NOT-START', detail: failure });
-      continue;
     }
   }
 

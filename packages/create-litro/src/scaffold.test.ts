@@ -149,6 +149,25 @@ describe('scaffold', () => {
     });
   });
 
+  // Every layer of the fullstack recipe gets the server plugin and the demo
+  // action from template/. An overlay that replaces the config files without
+  // the action settings builds, and then its server does not start (issue 378).
+  it('fullstack template wires server actions for Elena too', async () => {
+    await withTmpDir(async (targetDir) => {
+      await scaffold('fullstack', { projectName: 'cool-blog', mode: 'ssr', adapter: 'elena' }, targetDir);
+
+      expect(existsSync(join(targetDir, 'server/plugins/litro-actions.ts'))).toBe(true);
+      const pkg = JSON.parse(await readFile(join(targetDir, 'package.json'), 'utf-8'));
+      expect(pkg.imports['#litro/action-manifest']).toBe('./server/stubs/action-manifest.ts');
+
+      const nitroConfig = await readFile(join(targetDir, 'nitro.config.ts'), 'utf-8');
+      expect(nitroConfig).toContain("process.env.LITRO_ADAPTER = 'elena'");
+      expect(nitroConfig).toContain("route: '/__litro/action/:id'");
+      expect(nitroConfig).toContain('await actionsPlugin(nitro);');
+      expect(await readFile(join(targetDir, 'vite.config.ts'), 'utf-8')).toContain('litroActionsPlugin()');
+    });
+  });
+
   it('{{recipe}} resolves to the recipe being scaffolded, in every recipe', async () => {
     // The credit is the same source file in all of the recipes, so it cannot
     // name its own recipe — the scaffolder has to supply it. A wrong or empty

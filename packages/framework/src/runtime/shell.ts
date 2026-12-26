@@ -30,9 +30,10 @@ import {
   DSD_POLYFILL,
   SKIP_LINK_SCRIPT,
   DEV_CONTENT_RELOAD_SCRIPT,
+  DEV_REFRESH_SCRIPT,
   scriptTag,
 } from './shell-scripts.js';
-import { DATA_FAILED_ATTRIBUTE } from './page-data.js';
+import { DATA_FAILED_ATTRIBUTE, DEFAULT_TITLE, HANDLER_TITLE_ATTRIBUTE } from './page-data.js';
 
 /**
  * A single skip link rendered at the top of the document body, inside the
@@ -62,6 +63,11 @@ export const DEFAULT_SKIP_LINKS: SkipLink[] = [
 export interface ShellOptions {
   /** Document <title> text. Defaults to 'Litro'. */
   title?: string;
+  /**
+   * Title that the app's page handler gives a page without one. The client
+   * router uses it for such a page. Only needed when it is not 'Litro'.
+   */
+  handlerTitle?: string;
   /** Raw HTML to inject into <head> (e.g. <meta> tags from routeMeta). */
   head?: string;
   /** Additional attributes to place on the <body> element. */
@@ -88,6 +94,11 @@ export interface ShellOptions {
    * serves and hot-reloads the entry module directly (no pre-built bundle).
    */
   appScriptUrl?: string;
+  /**
+   * When true, the page reloads after an edit: see `DEV_REFRESH_SCRIPT`.
+   * `createPageHandler()` sets it only under `litro dev`.
+   */
+  devRefresh?: boolean;
   /**
    * URLs of module files to fetch early, as `<link rel="modulepreload">`
    * right before the app script tag. See runtime/preloads.ts.
@@ -185,7 +196,13 @@ export function buildShell(
   _ssrContent: string,
   options?: ShellOptions,
 ): { head: string; foot: string } {
-  const title = options?.title ?? 'Litro';
+  const title = options?.title ?? DEFAULT_TITLE;
+  // The title is raw HTML, and the router decodes its character references. The
+  // `&` is escaped here so that reading the attribute does not decode them first.
+  const handlerTitleAttr =
+    options?.handlerTitle === undefined
+      ? ''
+      : ` ${HANDLER_TITLE_ATTRIBUTE}="${options.handlerTitle.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
   const extraHead = options?.head ?? '';
   const bodyAttrs = options?.bodyAttrs ? ` ${options.bodyAttrs}` : '';
   // Page data can hold any text, and three sequences change where a script
@@ -205,6 +222,10 @@ export function buildShell(
     options?.inlineScripts === false ? (options.scriptFilesUrl ?? '/_litro/assets') : undefined;
   const devReloadScript = options?.contentDevPolling
     ? `\n  ${scriptTag(DEV_CONTENT_RELOAD_SCRIPT, { filesUrl })}`
+    : '';
+
+  const devRefreshScript = options?.devRefresh
+    ? `\n  ${scriptTag(DEV_REFRESH_SCRIPT, { filesUrl })}`
     : '';
 
   // Skip links go inside a labeled navigation landmark.
@@ -264,12 +285,12 @@ export function buildShell(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title}</title>${dsdPolyfillBlock}${extraHead}${serverDataScript}${devReloadScript}
+  <title>${title}</title>${dsdPolyfillBlock}${extraHead}${serverDataScript}${devReloadScript}${devRefreshScript}
   <style>.skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;z-index:999}.skip-link:focus{position:fixed;top:0.5rem;left:50%;transform:translateX(-50%);width:auto;height:auto;padding:0.5rem 1.5rem;background:#fff;color:#23262f;border:2px solid currentColor;border-radius:0.375rem;font-size:0.875rem;font-weight:600;z-index:999;box-shadow:0 2px 8px rgba(0,0,0,0.15)}.skip-link[hidden]{display:none}#_litro_main{outline:none}</style>
   ${scriptTag(SKIP_LINK_SCRIPT, { filesUrl, defer: true })}
 </head>
 <body${bodyAttrs}>${skipLinksHtml}
-<litro-outlet id="_litro_main" tabindex="-1"${options?.serverDataFailed ? ` ${DATA_FAILED_ATTRIBUTE}` : ''}>
+<litro-outlet id="_litro_main" tabindex="-1"${options?.serverDataFailed ? ` ${DATA_FAILED_ATTRIBUTE}` : ''}${handlerTitleAttr}>
 `;
 
   // Per-page synchronous body script. Emitted BEFORE the app-bundle script so

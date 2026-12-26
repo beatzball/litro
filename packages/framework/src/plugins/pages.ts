@@ -28,6 +28,7 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
 import { clientFilesWithFetchers } from './client-fetchers.js';
 import { scanPageFiles } from './page-files.js';
+import { readPageTitle, type PageTitle } from './page-title.js';
 import { resolveAdapter } from '../adapter/resolve.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
 import { keepServerPrivate } from '../config/output-dirs.js';
@@ -148,9 +149,13 @@ ${postamble ? `\n${postamble}` : ''}`;
  * the page module, and sets `component` to the custom element tag name.
  *
  * Route shape (litro/runtime):
- *   { path: string, action?: () => Promise<void>, component?: string }
+ *   { path: string, action?: () => Promise<void>, component?: string, title?: string }
  */
-function generateClientRoutes(routes: LitroRoute[], rootDir: string): string {
+function generateClientRoutes(
+  routes: LitroRoute[],
+  rootDir: string,
+  titles: Map<string, PageTitle>,
+): string {
   // routes.generated.ts lives at <rootDir>/routes.generated.ts, so import
   // specifiers for pages are relative-to-file — i.e. `./pages/foo.js`. This
   // passes tsc --noEmit under strict + bundler moduleResolution, while still
@@ -159,12 +164,14 @@ function generateClientRoutes(routes: LitroRoute[], rootDir: string): string {
   const routeLines = routes
     .map(route => {
       const importPath = toRelativeImportSpecifier(clientFilePath, route.filePath);
+      const title = titles.get(route.filePath)?.title;
 
       return [
         `  {`,
         `    path: ${JSON.stringify(route.path)},`,
         `    action: async () => { await import(${JSON.stringify(importPath)}); },`,
         `    component: ${JSON.stringify(route.componentTag)},`,
+        ...(title === undefined ? [] : [`    title: ${JSON.stringify(title)},`]),
         `  },`,
       ].join('\n');
     })
@@ -194,6 +201,13 @@ ${routeLines}
 async function writeClientRoutes(rootDir: string, content: string): Promise<void> {
   const outPath = join(rootDir, 'routes.generated.ts');
   await writeIfChanged(outPath, content);
+}
+
+/** The title of every page, by file. See page-title.ts. */
+async function readPageTitles(pageFiles: string[]): Promise<Map<string, PageTitle>> {
+  return new Map(
+    await Promise.all(pageFiles.map(async f => [f, await readPageTitle(f)] as const)),
+  );
 }
 
 /** Write only when content differs. Generated files that live inside
@@ -246,7 +260,7 @@ export async function scanAndWriteClientRoutes(rootDir: string): Promise<void> {
 
   const routes = buildRoutes(pageFiles, pagesDir, rootDir);
 
-  const content = generateClientRoutes(routes, rootDir);
+  const content = generateClientRoutes(routes, rootDir, await readPageTitles(pageFiles));
   await writeClientRoutes(rootDir, content);
 }
 
@@ -491,7 +505,16 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
 
     // 4. Write routes.generated.ts for the Litro client bootstrap
     try {
-      const clientContent = generateClientRoutes(routes, rootDir);
+      const titles = await readPageTitles(pageFiles);
+      const unreadable = pageFiles.filter(f => titles.get(f)?.unreadable);
+      if (unreadable.length > 0) {
+        nitro.logger.warn(
+          `[litro] The title in routeMeta is not plain text in ${unreadable.map(f => relative(rootDir, f)).join(', ')}, ` +
+            'so a client-side navigation to that page cannot set it. Write the title as a string in ' +
+            'the page file, or return `seoTitle` from the page data.',
+        );
+      }
+      const clientContent = generateClientRoutes(routes, rootDir, titles);
       await writeClientRoutes(rootDir, clientContent);
       nitro.logger.info('[litro] Wrote routes.generated.ts');
     } catch (err) {

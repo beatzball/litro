@@ -1,5 +1,13 @@
 # playground-elena
 
+## 0.0.29
+
+### Patch Changes
+
+- Updated dependencies [2a60ccd]
+- Updated dependencies [40cf581]
+  - @beatzball/litro@0.19.1
+
 ## 0.0.28
 
 ### Patch Changes

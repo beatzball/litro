@@ -26,4 +26,6 @@ AboutPage.define({
   `],
 });
 
+export const routeMeta = { title: 'About &amp; more' };
+
 export default AboutPage;

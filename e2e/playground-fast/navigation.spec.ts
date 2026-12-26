@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { titleFollowsNavigation } from '../_shared/page-title.js';
 
 test('client navigation between pages does not cause full reload', async ({ page }) => {
   let fullReloadCount = 0;
@@ -60,4 +61,8 @@ test('browser back navigates to previous page', async ({ page }) => {
 test('404 returns appropriate response for unknown routes', async ({ request }) => {
   const response = await request.get('/this-route-does-not-exist');
   expect([404, 200]).toContain(response.status());
+});
+
+test('the tab title follows navigation, back and forward', async ({ page }) => {
+  await titleFollowsNavigation(page, { path: '/about', title: 'About & more' });
 });

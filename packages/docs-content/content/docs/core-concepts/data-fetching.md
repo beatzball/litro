@@ -67,7 +67,7 @@ These rules apply to apps that build with `litro build`, with Vite 5 or later. I
 
 Three optional string fields in the `definePageData` result are extracted server-side into the HTML shell and stripped from the serialized client JSON:
 
-- **`seoTitle`** — the document `<title>`.
+- **`seoTitle`** — the document `<title>`. A client-side navigation sets it too.
 - **`seoHead`** — raw HTML injected into `<head>` (meta tags, Open Graph, JSON-LD).
 - **`bodyScript`** — raw HTML emitted at end-of-body, immediately before the app-bundle `<script>`. A synchronous classic script here runs after the page's (declarative shadow DOM) content has been parsed but before the module bundle executes — a pre-hydration slot for filling values the server can't know (for example, times in the user's local timezone) on first paint.
 

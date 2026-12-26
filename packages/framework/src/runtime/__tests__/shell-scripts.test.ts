@@ -76,14 +76,15 @@ function inlineCode(html: string): string[] {
 /** Every combination of the options that decide which scripts the shell writes. */
 function optionMatrix(): ShellOptions[] {
   const out: ShellOptions[] = [];
-  for (const contentDevPolling of [false, true]) {
+  for (const dev of [false, true]) {
     for (const includeDSDPolyfill of [true, false]) {
       for (const skipLinks of [DEFAULT_SKIP_LINKS, []]) {
         out.push({
           title: 'T',
           serverDataJson: '{"a":1}',
           appScriptUrl: '/_litro/app.js?v=1',
-          contentDevPolling,
+          contentDevPolling: dev,
+          devRefresh: dev,
           includeDSDPolyfill,
           skipLinks,
         });
@@ -187,7 +188,7 @@ describe('inlineScripts: false — what the shell writes', () => {
   });
 
   it('writes no source of any framework script into the page', () => {
-    const out = html({ contentDevPolling: true });
+    const out = html({ contentDevPolling: true, devRefresh: true });
     for (const s of SHELL_SCRIPTS) expect(out).not.toContain(s.source);
   });
 });

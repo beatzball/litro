@@ -3,8 +3,8 @@ import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset, ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
-import actionsPlugin from '@beatzball/litro/plugins/actions';
 import ssgPlugin from '@beatzball/litro/plugins/ssg';
+import actionsPlugin from '@beatzball/litro/plugins/actions';
 
 // LITRO_MODE controls the deployment target at build time:
 //   LITRO_MODE=server  litro build     (default — Node.js server)
@@ -45,8 +45,8 @@ export default defineConfig({
       // are imported by the page scanner (jiti evaluates them at build time).
       await import('@beatzball/litro/adapter/elena/ssr-shim');
       await pagesPlugin(nitro);
-      await actionsPlugin(nitro);
       await ssgPlugin(nitro);
+      await actionsPlugin(nitro);
     },
   },
 
@@ -66,6 +66,9 @@ export default defineConfig({
     },
     '/_litro/app.js': {
       headers: { 'cache-control': 'no-cache' },
+    },
+    '/__litro/action/**': {
+      headers: { 'cache-control': 'no-store' },
     },
   },
 });

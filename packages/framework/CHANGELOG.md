@@ -1,5 +1,14 @@
 # litro
 
+## 0.19.1
+
+### Patch Changes
+
+- 2a60ccd: A page in `litro dev` now reloads after an edit, with every adapter. The page did not load Vite's dev client unless one of its modules brought it in, so FAST pages stayed old until a manual reload. The page also finds the dev server again after an edit has restarted it. A production page gets none of this.
+- 40cf581: The tab title now follows a client-side navigation, for Lit, FAST and Elena. The title of `routeMeta` is written into `routes.generated.ts`, and a `seoTitle` in the page data wins over it. The build warns when it cannot read a title from the source of the page. A full page load now also uses the page's own `routeMeta.title` when the app's catch-all handler does not pass `routeMeta` on, so a reload shows the same title.
+- Updated dependencies [40cf581]
+  - @beatzball/litro-router@0.4.1
+
 ## 0.19.0
 
 ### Minor Changes

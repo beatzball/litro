@@ -103,6 +103,20 @@ export function serverRenderFailed(outlet: Element): boolean {
   return outlet.querySelector(`template[${RENDER_FAILED_ATTRIBUTE}]`) !== null;
 }
 
+/**
+ * Attribute on `<litro-outlet>` with the title that the app's page handler
+ * passed in, when that is not the page's own `routeMeta.title`.
+ */
+export const HANDLER_TITLE_ATTRIBUTE = 'data-litro-title';
+
+/** Title of a page that names none. */
+export const DEFAULT_TITLE = 'Litro';
+
+/** The title that the server gives a page without one, for the router. */
+export function defaultTitle(outlet: Element): string {
+  return outlet.getAttribute(HANDLER_TITLE_ATTRIBUTE) ?? DEFAULT_TITLE;
+}
+
 /** True when the server tried to get this page's data and could not. */
 export function serverDataFailed(): boolean {
   return document.querySelector(`litro-outlet[${DATA_FAILED_ATTRIBUTE}]`) !== null;

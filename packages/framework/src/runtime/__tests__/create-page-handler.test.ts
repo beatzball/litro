@@ -8,7 +8,7 @@
  * Run with: pnpm --filter @beatzball/litro test
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before any imports of the modules under test.
@@ -246,6 +246,22 @@ describe('createPageHandler — seoTitle from pageData', () => {
     await callHandler(handler);
 
     expect(lastBuildShellOpts()?.title).toBeUndefined();
+  });
+
+  // The client router reads the page's own title too, so a reload and a
+  // navigation have to agree when the app's handler passes no routeMeta.
+  it("uses the page's own routeMeta.title when the handler passes none", async () => {
+    await callHandler(createPageHandler({ route: makeRoute(), pageModule: { routeMeta: { title: 'About' } } }));
+
+    expect(lastBuildShellOpts()?.title).toBe('About');
+    expect(lastBuildShellOpts()?.handlerTitle).toBeUndefined();
+  });
+
+  it('tells the router about a title that comes from the handler', async () => {
+    await callHandler(createPageHandler({ route: makeRoute(), routeMeta: { title: 'My App' }, pageModule: {} }));
+
+    expect(lastBuildShellOpts()?.title).toBe('My App');
+    expect(lastBuildShellOpts()?.handlerTitle).toBe('My App');
   });
 });
 
@@ -606,6 +622,44 @@ describe('createPageHandler — client entry URL', () => {
       if (savedDev === undefined) delete process.env.LITRO_DEV;
       else process.env.LITRO_DEV = savedDev;
     }
+  });
+});
+
+describe("createPageHandler — the dev refresh script", () => {
+  const saved = { dev: process.env.LITRO_DEV, live: process.env.LITRO_DEV_LIVE_ENTRY };
+  const set = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  const refreshWith = async (dev?: string, live?: string, options = {}) => {
+    set('LITRO_DEV', dev);
+    set('LITRO_DEV_LIVE_ENTRY', live);
+    vi.mocked(buildShell).mockClear();
+    await callHandler(createPageHandler({ route: makeRoute(), pageModule: {}, ...options }));
+    return lastBuildShellOpts()?.devRefresh;
+  };
+  afterEach(() => {
+    set('LITRO_DEV', saved.dev);
+    set('LITRO_DEV_LIVE_ENTRY', saved.live);
+  });
+
+  it('is on the page under litro dev, so that an edit reloads it (issue 358)', async () => {
+    expect(await refreshWith('true', '1')).toBe(true);
+  });
+
+  it('is on the fallback page of a failed render too', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const adapter = { getHeadScripts: () => '', renderPage: () => { throw new Error('no render'); } };
+    expect(await refreshWith('true', '1', { adapter })).toBe(true);
+  });
+
+  it('never reaches a production page', async () => {
+    expect(await refreshWith()).toBe(false);
+    expect(await refreshWith(undefined, '1')).toBe(false);
+  });
+
+  it('is not on the page of an app with the older dev middleware', async () => {
+    expect(await refreshWith('true')).toBe(false);
   });
 });
 
