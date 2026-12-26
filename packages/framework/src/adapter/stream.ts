@@ -139,6 +139,7 @@ export function pageStream(
   const encoder = new TextEncoder();
   let iterator: AsyncIterator<string> | undefined;
   let sentHead = false;
+  let canceled = false;
   return new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
@@ -152,10 +153,13 @@ export function pageStream(
             // A render mostly runs without a pause, so Node would send the head
             // only when the render is over. Let it send the head first.
             if (typeof setImmediate === 'function') await new Promise((r) => setImmediate(r));
+            if (canceled) return;
             iterator = render[Symbol.asyncIterator]();
           }
           for (;;) {
             const { value, done } = await iterator.next();
+            // The client left during the wait, and the stream is closed already.
+            if (canceled) return;
             if (done) break;
             // An empty chunk would not ask for the next one.
             if (value) {
@@ -166,10 +170,12 @@ export function pageStream(
           controller.enqueue(encoder.encode(foot));
         } catch (error) {
           onError(error);
+          if (canceled) return;
         }
         controller.close();
       },
       async cancel() {
+        canceled = true;
         await iterator?.return?.();
       },
     },

@@ -52,4 +52,41 @@ describe('pageStream', () => {
     expect(await new Response(pageStream('<head>', broken(), 'foot', onError)).text()).toBe('<head>a');
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'broken' }));
   });
+
+  it('does not start the render when the client leaves just before it', async () => {
+    const onError = vi.fn();
+    const { log, chunks } = render(3);
+    const reader = pageStream('<head>', chunks, '', onError).getReader();
+    await reader.read();
+    const next = reader.read();
+    await Promise.resolve();
+    await reader.cancel();
+    await next;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(log.yielded).toBe(0);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('reports no error when the client leaves while the render waits', async () => {
+    const onError = vi.fn();
+    let finish!: () => void;
+    let closed = false;
+    async function* waits() {
+      try {
+        await new Promise<void>((resolve) => (finish = resolve));
+        yield 'late';
+      } finally {
+        closed = true;
+      }
+    }
+    const reader = pageStream('<head>', waits(), '', onError).getReader();
+    await reader.read();
+    const next = reader.read();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    const canceled = reader.cancel();
+    finish();
+    await Promise.all([next, canceled]);
+    expect(closed).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
+  });
 });

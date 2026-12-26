@@ -34,6 +34,7 @@ function fakeNitro(rootDir: string) {
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const nitro = {
     options: {
+      plugins: [] as string[],
       rootDir,
       output: { serverDir: '/out/server', publicDir: '/out/public' },
       virtual: {} as Record<string, string>,

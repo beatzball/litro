@@ -25,11 +25,13 @@
 import type { Nitro } from 'nitro/types';
 import { basename, resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
 import { clientFilesWithFetchers } from './client-fetchers.js';
 import { scanPageFiles } from './page-files.js';
 import { readPageTitle, type PageTitle } from './page-title.js';
 import { resolveAdapter } from '../adapter/resolve.js';
+import { leaveFastImports } from './unused-adapter.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
 import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
@@ -356,6 +358,9 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     nitro.options.devServer.drain = { timeout: 5_000 };
   }
 
+  // Lets an action called in-process find the event: see runtime/current-event.ts.
+  nitro.options.plugins.push(fileURLToPath(new URL('../runtime/remember-event.js', import.meta.url)));
+
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts
   // ---------------------------------------------------------------------------
@@ -434,7 +439,13 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // ---------------------------------------------------------------------------
   // Core scan function — called both at build time and on dev reload
   // ---------------------------------------------------------------------------
-  await loadFirst(nitro, (await resolveAdapter()).serverPolyfills?.() ?? []);
+  const activeAdapter = await resolveAdapter();
+  await loadFirst(nitro, activeAdapter.serverPolyfills?.() ?? []);
+  if (activeAdapter.name !== 'fast') {
+    nitro.hooks.hook('build:config', (_nitro, { rolldown }) => {
+      if (rolldown) rolldown.plugins = [leaveFastImports(), rolldown.plugins];
+    });
+  }
 
   async function runScan(): Promise<void> {
     const rootDir = nitro.options.rootDir;

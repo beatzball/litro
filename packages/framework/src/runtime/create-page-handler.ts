@@ -29,7 +29,6 @@ import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';
 import type { FrameworkAdapter } from '../adapter/types.js';
 import { pageStream } from '../adapter/stream.js';
-import { rememberEvent } from './current-event.js';
 import { recoverRender } from './recover-render.js';
 
 export interface PageHandlerOptions {
@@ -182,7 +181,6 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
   }
 
   return defineEventHandler(async (event) => {
-    rememberEvent(event);
     // Content negotiation: if the client wants JSON, skip SSR and return only
     // the definePageData result. This allows LitroPage.fetchData() to call the
     // same page URL — no separate data API endpoint is needed.
