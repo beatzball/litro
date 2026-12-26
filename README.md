@@ -1,6 +1,6 @@
 # Litro
 
-A fullstack web framework for [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components), powered by [Nitro](https://nitro.unjs.io).
+A fullstack web framework for [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components), powered by [Nitro](https://nitro.build).
 
 - **Framework adapters** — choose [Lit](https://lit.dev) (default), [FAST Element](https://www.fast.design/), or [Elena](https://elenajs.com/) via `--adapter`
 - **File-based routing** — `pages/index.ts` → `/`, `pages/blog/[slug].ts` → `/blog/:slug`
@@ -324,7 +324,7 @@ On the first (SSR) load, `serverData` is populated from the injected JSON. On su
 
 ## API routes
 
-Files in `server/api/` are plain [H3](https://h3.unjs.io) event handlers.
+Files in `server/api/` are plain [H3](https://h3.dev) event handlers.
 
 ```typescript
 // server/api/hello.ts  →  GET /api/hello
@@ -371,43 +371,33 @@ Litro delegates all deployment to Nitro's adapter system. Set `NITRO_PRESET` or 
 | Bun                   | `bun`                             |
 | Static / GitHub Pages | `static` (or `LITRO_MODE=static`) |
 
-See [Nitro deployment docs](https://nitro.unjs.io/deploy) for the full list.
+See [Nitro deployment docs](https://nitro.build/deploy) for the full list.
 
 ---
 
 ## `nitro.config.ts` reference
 
 ```typescript
-import { defineNitroConfig } from "nitropack/config";
-import type { Nitro } from "nitropack";
+import { defineConfig } from "nitro";
+import type { Nitro } from "nitro/types";
 import { ssgPreset } from "@beatzball/litro/config";
 import pagesPlugin from "@beatzball/litro/plugins";
 import ssgPlugin from "@beatzball/litro/plugins/ssg";
 import contentPlugin from "@beatzball/litro/content/plugin";
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssgPreset(),   // omit for SSR mode (no spread)
-  srcDir: "server",
+  serverDir: "server",
   publicAssets: [
-    // Paths resolved relative to srcDir ('server/') — use '../' to reach root.
-    // Bare 'dist/client' resolves to 'server/dist/client' and 404s all /_litro/** assets.
-    { dir: "../dist/client", baseURL: "/_litro/" },
-    { dir: "../public", baseURL: "/", maxAge: 0 },
+    // Paths start at the folder of this file.
+    { dir: "dist/client", baseURL: "/_litro/" },
+    { dir: "public", baseURL: "/", maxAge: 0 },
   ],
-  externals: { inline: ["@lit-labs/ssr", "@lit-labs/ssr-client"] },
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
+  noExternals: ["@lit-labs/ssr", "@lit-labs/ssr-client"],
+  builder: "rolldown",
   ignore: ["**/middleware/vite-dev.ts"],
   handlers: [
-    { middleware: true, handler: "./server/middleware/vite-dev.ts", env: "dev" },
+    { route: "/**", middleware: true, handler: "./server/middleware/vite-dev.ts", env: "dev" },
   ],
   hooks: {
     "build:before": async (nitro: Nitro) => {
@@ -463,7 +453,7 @@ The content plugin must be registered in `nitro.config.ts`:
 ```typescript
 import contentPlugin from '@beatzball/litro/content/plugin';
 
-export default defineNitroConfig({
+export default defineConfig({
   hooks: {
     'build:before': async (nitro) => {
       await contentPlugin(nitro);
@@ -535,7 +525,7 @@ docker run -p 3000:3000 litro-docs-ssr
 | SSR           | [@lit-labs/ssr](https://github.com/lit/lit/tree/main/packages/labs/ssr), [@microsoft/fast-ssr](https://www.npmjs.com/package/@microsoft/fast-ssr) | Streaming Declarative Shadow DOM (Lit/FAST) |
 | Hydration     | [@lit-labs/ssr-client](https://github.com/lit/lit/tree/main/packages/labs/ssr-client) | Client-side DSD hydration (Lit/FAST)   |
 | Client router | [`litro-router`](./packages/litro-router) (URLPattern API)                            | Web component-aware pushState router   |
-| Server        | [Nitro](https://nitro.unjs.io)                                                        | Routing, API, SSR, deployment adapters |
+| Server        | [Nitro](https://nitro.build)                                                        | Routing, API, SSR, deployment adapters |
 | Client build  | [Vite 8](https://vitejs.dev)                                                          | Client bundle, HMR                     |
 | Language      | TypeScript 5                                                                          | Required throughout                    |
 | Monorepo      | pnpm workspaces                                                                       | Package management                     |

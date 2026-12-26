@@ -23,7 +23,7 @@
  *   DCE then eliminates the entire handler body — including the dynamic
  *   import('vite') call — so vite is NOT copied to the production output.
  */
-import { defineEventHandler, fromNodeMiddleware } from 'nitro/h3';
+import { defineEventHandler, fromNodeMiddleware, type NodeMiddleware } from 'nitro/h3';
 import { litroViteDevConfig, warmupLitroViteServer } from '@beatzball/litro/runtime/vite-dev.js';
 
 // Singleton: initialize once on the first dev request, then reuse.
@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
     // Passing it as hmr.server tells Vite to attach its WebSocket upgrade
     // handler to the *existing* server instead of opening a new standalone
     // WebSocket server that would conflict with Nitro's port.
-    const httpServer = (event.node.req.socket as import('node:net').Socket & {
+    const httpServer = (event.node!.req.socket as import('node:net').Socket & {
       server?: import('node:http').Server;
     }).server;
 
@@ -59,7 +59,7 @@ export default defineEventHandler(async (event) => {
         // happens mid-load and triggers a full-page reload that can duplicate
         // the SSR'd DOM during hydration.
         await warmupLitroViteServer(server);
-        return fromNodeMiddleware(server.middlewares);
+        return fromNodeMiddleware(server.middlewares as unknown as NodeMiddleware);
       });
   }
 

@@ -11,20 +11,20 @@ date: 2026-01-01
 Litro projects configure the server via `nitro.config.ts`. This is a standard Nitro config with Litro plugins.
 
 ```ts
-import { defineNitroConfig } from 'nitropack/config';
+import { defineConfig } from 'nitro';
 import { ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
 import ssgPlugin from '@beatzball/litro/plugins/ssg';
 import contentPlugin from '@beatzball/litro/content/plugin';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssgPreset(), // enables SSG output
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: '/_litro/' },
-    { dir: '../public',      baseURL: '/',        maxAge: 0 },
+    { dir: 'dist/client', baseURL: '/_litro/' },
+    { dir: 'public',      baseURL: '/',        maxAge: 0 },
   ],
 
   hooks: {
@@ -104,7 +104,7 @@ By default the page shell writes two small framework scripts inline: the Declara
      "img-src 'self'; font-src 'self'; connect-src 'self'; " +
      "base-uri 'none'; form-action 'self'";
 
-   export default defineNitroConfig({
+   export default defineConfig({
      routeRules: {
        ...(process.env.LITRO_DEV === 'true'
          ? {}

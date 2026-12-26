@@ -8,7 +8,7 @@ date: 2026-01-01
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.22+
 - pnpm 9+
 
 ## Setup

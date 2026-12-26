@@ -27,13 +27,14 @@ export default defineConfig({
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
     },
     {
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],

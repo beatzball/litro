@@ -353,17 +353,20 @@ are on the [OG images page](/docs/og-images#satori-css-limitations).
 
 ### Litro writes two deployment presets, not ten
 
-Litro deploys anywhere [Nitro](https://nitro.unjs.io) deploys, and Nitro
+Litro deploys anywhere [Nitro](https://nitro.build) deploys, and Nitro
 documents many targets. Be precise about what that means:
 
 - **Litro itself writes two presets** — `static` for SSG and `node-server` for
   SSR. Everything else is Nitro pass-through, which you configure yourself.
 - **Two deployment guides exist**: [GitHub Pages](/docs/deployment/github-pages)
   and [Coolify](/docs/deployment/coolify).
-- **The end-to-end suite exercises `node-server` and `static` only.** Cloudflare,
+- **The end-to-end suite exercises `node-server` and `static` only.** The Cloudflare
+  presets were run once by hand in Cloudflare's own engine, on one machine.
   Vercel, Netlify, Deno Deploy, AWS Lambda and Azure are real Nitro presets that
-  **Litro has never run**. Unit tests check which folders each build writes to,
-  and nothing past that.
+  **Litro has never run on the host**. Unit tests check which folders each build
+  writes to, and nothing past that.
+- **`netlify-edge` does not work with the Lit adapter.** The server stops while
+  it loads. Use `netlify`.
 
 They are expected to work, because the work is Nitro's. But if you are choosing
 Litro *because* of a specific edge target, you are the first to try it.

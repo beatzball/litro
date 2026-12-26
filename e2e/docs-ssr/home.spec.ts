@@ -383,7 +383,7 @@ test('the status line at the foot states facts about the project', async ({ page
  * "built withlitro" on the scaffolded site.
  *
  * This reads the RENDERED text rather than the markup, because the markup was
- * never wrong: `<span>node</span><b>20.19+</b>` is correct HTML and its
+ * never wrong: `<span>node</span><b>22.22+</b>` is correct HTML and its
  * textContent runs the words together either way. Only what a browser lays
  * out can tell the difference.
  */

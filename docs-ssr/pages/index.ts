@@ -57,13 +57,13 @@ const INSTALL_COMMAND = "pnpm create @beatzball/litro my-app";
 
 /**
  * What Node this needs. The repository's own `engines.node` is
- * `^20.19.0 || >=22.12.0`; this is that, said the way a reader says it.
+ * `>=22.22.0`; this is that, said the way a reader says it.
  *
  * It is one constant because it appears twice — in the small print under the
  * install command, and in the status line at the foot — and two copies of a
  * version number drift.
  */
-const NODE_REQUIREMENT = "20.19+";
+const NODE_REQUIREMENT = "22.22+";
 
 /* ── The rotating hero ──────────────────────────────────────
  *
@@ -2351,7 +2351,7 @@ export class SplashPage extends LitroPage {
                 </p>
                 <litro-install-command command="${INSTALL_COMMAND}">
                   <span slot="note"
-                    >Needs Node 20.19 or newer. Pick a recipe, a rendering mode
+                    >Needs Node 22.22 or newer. Pick a recipe, a rendering mode
                     and an adapter as it runs.</span
                   >
                 </litro-install-command>

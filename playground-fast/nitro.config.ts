@@ -28,6 +28,7 @@ export default defineConfig({
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -39,12 +40,12 @@ export default defineConfig({
       // before rollup compiles it, but the route must be declared statically
       // here because the dev server reads handler config before that fires.
       route: '/__litro/agent/:agent/:session',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
     {
       route: '/__litro/agent/:agent/:session',
-      method: 'get',
+      method: 'GET',
       handler: resolve('./server/stubs/agent-handler.ts'),
     },
   ],

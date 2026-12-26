@@ -28,15 +28,15 @@ Import the plugin, declare the static route handler, register the plugin inside 
 
 ```ts
 import { resolve } from 'node:path';
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import actionsPlugin from '@beatzball/litro/plugins/actions';
 
-export default defineNitroConfig({
+export default defineConfig({
   handlers: [
     {
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],
@@ -53,13 +53,13 @@ export default defineNitroConfig({
 });
 ```
 
-The `handlers` entry must be declared statically. The dev server reads handler configuration before `build:before` fires, so entries pushed programmatically from the plugin would not appear during development. The plugin generates `server/stubs/action-handler.ts` before Rollup compiles it; declaring the route statically ensures both the dev server and the production build see it.
+The `handlers` entry must be declared statically. The dev server reads handler configuration before `build:before` fires, so entries pushed programmatically from the plugin would not appear during development. The plugin generates `server/stubs/action-handler.ts` before the server build compiles it; declaring the route statically ensures both the dev server and the production build see it.
 
 The `/__litro/action/**` route rule keeps the endpoint outside Nitro's static-asset prefix (`/_litro/`), which is served by a placeholder middleware that intercepts misses before the router runs. No carve-out of the `/_litro/` cache rules is required.
 
 ### package.json
 
-Add the `"imports"` field so Node and Rollup can resolve the `#litro/action-manifest` package subpath that the generated handler stub imports:
+Add the `"imports"` field so Node and the bundler can resolve the `#litro/action-manifest` package subpath that the generated handler stub imports:
 
 ```json
 {
@@ -441,7 +441,7 @@ export const addEntry = defineAction({
 });
 ```
 
-A handler that writes its own response — for example calling `sendRedirect` on `ctx.event` — takes full control: the framework detects `event.handled` and sends nothing further.
+A handler that returns a `Response` takes full control: the framework sends it as it is. For example, `return redirect('/done', 303)`, with `redirect` from `nitro/h3`. Return it; calling the function without `return` does nothing.
 
 ## Streaming
 

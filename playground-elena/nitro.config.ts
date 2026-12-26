@@ -30,6 +30,7 @@ export default defineConfig({
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -40,7 +41,7 @@ export default defineConfig({
       // route itself must be declared statically because the dev server
       // reads handler config before build:before fires.
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],

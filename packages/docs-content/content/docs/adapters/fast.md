@@ -89,7 +89,7 @@ Same as Lit — Shadow DOM scoping via `adoptedStyleSheets`. Global CSS cannot p
 
 The FAST adapter:
 - Keeps `@microsoft/fast-*` packages **external** (not inlined) to avoid dual-copy SSR issues
-- Does not modify esbuild settings (FAST does not use legacy decorators)
+- Loads the DOM shim of `@microsoft/fast-ssr` before any other server code
 
 ## SSR Output Fidelity
 

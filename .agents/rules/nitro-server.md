@@ -88,7 +88,9 @@ result through an HTML parser.
 `litroViteDevConfig()` keeps `server.watch.ignored` set to
 `['**/.nitro/**', '**/.litro/**']`.
 
-**Why:** Nitro rewrites `.nitro/types/tsconfig.json` on every dev reload. Vite
+**Why:** Nitro rewrites its types folder on every dev reload. In Nitro v3 that is
+`node_modules/.nitro/`, which Vite does not watch anyway; an app that sets
+`buildDir` can still put it in `.nitro/`, and `.litro/` holds session files. Vite
 treats a change to a tracked tsconfig as a reason to clear its cache and force a
 full browser reload. Pages then reload in the middle of tests.
 
@@ -177,7 +179,9 @@ Page paths reach the prerenderer through `takePrerenderRoutes()`
 sends in the `x-nitro-prerender` header of the first page.
 
 **Why:** `nitro build` copies `prerender.routes` first, then creates a second
-Nitro instance to render with, and runs `build:before` on that one. A route
+Nitro instance to render with, and runs `build:before` on that one. The pages
+render in a worker thread, so a global does not reach the build either: the
+result crosses in `litro-prerender.json` in the build folder. A route
 added there is never read. `generateRoutes()` worked that way for months: the
 build logged the right paths, and wrote only the ones a link pointed to. An
 explicit `prerender.routes` list also replaces Nitro's default start at `/`, so
