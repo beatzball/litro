@@ -41,7 +41,28 @@ Change these in every file:
 
 Import h3 functions from `nitro/h3`, not from `h3`. The two can be different versions, and an event from one does not work in the other.
 
-Nitro no longer imports h3 functions for you. A file that calls `defineEventHandler` or `getQuery` without an import now fails, so add the import.
+`litro dev`, `litro build` and `litro generate` print a warning that names the files that still import from `h3`.
+
+### Nothing is imported for you
+
+Nitro v2 let a server file use h3 functions and Nitro's own helpers without an import. Nitro v3 does not. **The build still passes.** A plugin without its import stops the server when it starts, and a handler without one fails on the first request. So look for these names in `server/` and add the import:
+
+| Name | Import |
+|---|---|
+| `defineEventHandler`, `getQuery`, `readBody` and other h3 functions | `from 'nitro/h3'` |
+| `defineNitroPlugin` | `import { definePlugin } from 'nitro'`, and call `definePlugin` |
+| `useRuntimeConfig` | `import { useRuntimeConfig } from 'nitro/runtime-config'` |
+| `useStorage` | `import { useStorage } from 'nitro/storage'` |
+| `$fetch` | Gone. Use `fetch`. |
+
+```ts
+// server/plugins/hello.ts
+import { definePlugin } from 'nitro';
+
+export default definePlugin((nitroApp) => {
+  console.log('The server starts.');
+});
+```
 
 ## 3. `nitro.config.ts`
 
@@ -118,7 +139,80 @@ The page route in `server/routes/[...].ts` returns a string for its 404 page. If
 | `event.node.req.method` | `event.req.method` |
 | `toWebRequest(event)` | `event.req` |
 
-The h3 helpers, such as `getRequestHeader()`, `getQuery()` and `readBody()`, still work.
+The h3 helpers, such as `getRequestHeader()` and `getQuery()`, still work. `readBody()` changed: see the next part.
+
+### Read the body once
+
+A body can be read one time only. A second read throws "Body has already been read". Nitro v2 kept a copy. If two parts of your code need the body, read it once and pass the result on.
+
+`readBody()` now parses the body as JSON or as a form, also when the content type is `text/plain`. Text that is not JSON gives a 400. Read text like this:
+
+```ts
+import { defineEventHandler } from 'nitro/h3';
+
+export default defineEventHandler(async (event) => {
+  const text = await event.req.text();
+  return { text };
+});
+```
+
+A middleware that reads the body must read a copy. Without `clone()`, your Server Actions and agents get no body and answer 400:
+
+```ts
+// server/middleware/log-body.ts
+import { defineEventHandler } from 'nitro/h3';
+
+export default defineEventHandler(async (event) => {
+  if (event.req.method !== 'POST') return;
+  const text = await event.req.clone().text();
+  console.log('body has', text.length, 'characters');
+});
+```
+
+### Throw errors that h3 knows
+
+An error of your own with a `status` or `statusCode` is now a 500. Nitro v2 used that number. Only `createError()` and `HTTPError` keep their status, so convert yours:
+
+```ts
+import { createError, defineEventHandler } from 'nitro/h3';
+
+class NotAllowed extends Error {
+  status = 403;
+}
+
+export default defineEventHandler(() => {
+  try {
+    throw new NotAllowed('You cannot open this.');
+  } catch (error) {
+    if (error instanceof NotAllowed) {
+      throw createError({ status: error.status, message: error.message });
+    }
+    throw error;
+  }
+});
+```
+
+The same goes for an error of an API that you call: a 404 from it no longer becomes your 404.
+
+The JSON body of an error is different too. A client that read `statusCode` or `statusMessage` must read `status` and `message`.
+
+An error that you throw in a Server Action is not affected.
+
+### Headers do not survive an error
+
+Headers and cookies that you set on the event are lost when a handler throws. Nitro v2 sent them. This also applies to headers that a middleware sets, such as CORS headers. Put the ones that an error answer needs in `event.res.errHeaders`:
+
+```ts
+import { createError, defineEventHandler } from 'nitro/h3';
+
+export default defineEventHandler((event) => {
+  event.res.errHeaders.set('x-content-type-options', 'nosniff');
+  event.res.errHeaders.append('set-cookie', 'attempts=1; Path=/; HttpOnly');
+  throw createError({ status: 403, message: 'Wrong password' });
+});
+```
+
+Nitro v2 also added `x-content-type-options`, `x-frame-options`, `referrer-policy`, a `content-security-policy` and `cache-control: no-cache` to every error answer. Nitro v3 adds none of them. If you need them, set them in a middleware with `errHeaders`. Headers from `routeRules` are still sent.
 
 ### Behind a proxy, ask for the public address
 
@@ -134,8 +228,13 @@ Do this only when a proxy that you trust sets the header.
 
 - Header values must be strings: `setResponseHeader(event, 'access-control-max-age', '600')`.
 - When a handler returns a `Response` with a status of 400 or higher, h3 does not add the headers you set on the event. Put them on the `Response`.
-- The JSON body of an error has a different shape. Check code that reads it.
+- `return null` now sends status 200 with an empty body. It used to send 204. For a 204, use `return noContent()` from `nitro/h3`.
+- `send(event, body)` is gone. Return the body.
 - The content type of JSON is now `application/json;charset=UTF-8`.
+
+### An MCP route under plain `nitro dev`
+
+`litro dev` needs no token for an [MCP route](/docs/mcp-server). If you start the app with `nitro dev` instead, the server now stops until you set `LITRO_MCP_TOKEN`, or `LITRO_MCP_LOCAL=1` on your own machine. See [It will not start without a token](/docs/mcp-server#it-will-not-start-without-a-token).
 
 ## 6. Hosting
 
@@ -146,6 +245,8 @@ Do this only when a proxy that you trust sets the header.
 | `NITRO_PRESET=azure` | `azure-swa` |
 | Netlify output in `.netlify/functions-internal/` | `.netlify/v1/functions/` |
 | Vercel output in `functions/__fallback.func` | `functions/__server.func` |
+
+An app with the Lit adapter does not start on `netlify-edge`. This is not new. Use `netlify`. See [Known Gaps](/docs/known-gaps).
 
 A Cloudflare build writes a `.wrangler/` folder in your app. Add `.wrangler/` to `.gitignore`.
 
@@ -168,7 +269,10 @@ Open a page, follow a link, and send a form if you have one. Then run `litro dev
 | Message | Cause |
 |---|---|
 | `this app still uses Nitro v2 ("nitropack")` | Steps 1 and 2 are not done in the files it lists. |
-| `defineEventHandler is not defined` | The import is missing. See step 2. |
+| `defineEventHandler is not defined`, `defineNitroPlugin is not defined`, `$fetch is not defined` | The import is missing. See step 2. |
+| `Body has already been read` | Two parts of your code read the body. See step 5. |
+| `Invalid JSON body` | `readBody()` got plain text. See step 5. |
+| An error has status 500 in place of your own | h3 did not make the error. See step 5. |
 | Every `/_litro/` file answers 404 | `publicAssets` still has `../`. See step 3. |
 | The browser shows HTML tags as text | A handler returns a string without a content type. See step 5. |
 | `Nitro entry is missing!` | The hosting preset was removed. See step 6. |

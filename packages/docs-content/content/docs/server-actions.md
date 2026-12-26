@@ -214,17 +214,17 @@ The handler receives a second argument `ctx` with an `event` property — the li
 export const echoUpper = defineAction({
   input: echoInput,
   async handler({ text }, ctx) {
-    const ip = ctx.event?.node.req.socket.remoteAddress;
+    const ip = ctx.event?.req.ip;
     return { upper: text.toUpperCase(), at: new Date() };
   },
 });
 ```
 
-`ctx.event` behavior differs between dev and production:
+- **HTTP (RPC) calls:** `ctx.event` is always there.
+- **Calls on the server:** when a `definePageData` fetcher, an API route, a middleware or another action calls the action, `ctx.event` is the event of that request. Cookies and headers that you set on it reach the browser. It comes from Nitro's async context (`experimental.asyncContext`), which `ssrPreset()` and `ssgPreset()` turn on.
+- **Calls outside a request:** in a unit test or a plain Node script, `ctx.event` is `undefined`. Guard before reading it.
 
-- **HTTP (RPC) calls:** `ctx.event` is always the handler's own H3Event in both dev and production.
-- **In-process SSR calls (production):** `ctx.event` comes from Nitro's async context (`experimental.asyncContext`). This works in production builds.
-- **In-process SSR calls (dev server):** the async context is not available in the dev worker; `ctx.event` is `undefined`. Guard before reading it when an action may be called from `definePageData`.
+`ctx.event.node` exists on a Node server only. `ctx.event.req` is a web `Request` and exists everywhere.
 
 ### Error handling
 
@@ -513,8 +513,7 @@ Server Actions do not do at all, see [Known Gaps](/docs/known-gaps#building-page
 - There is no author-time lint rule guarding action authoring; the build-time guards below are the only static checks.
 - No type-level `Serializable<T>` constraint. Non-serializable arguments or return values fail loudly at serialization time (runtime), not at compile time.
 - Form-mode file uploads have no size limit or streaming multipart support — form mode accepts whatever h3's `readFormData` buffers into memory.
-- `ctx.event` is `undefined` for in-process (SSR) calls on the dev server, because Nitro's async context is not available in the dev worker. Guard it when an action may be called from `definePageData`. HTTP (RPC) calls always have it, and production builds have it in-process too.
-- `experimental.asyncContext` is what makes in-process `ctx.event` work in production. On edge presets it requires runtime `AsyncLocalStorage` support (for example Cloudflare's `nodejs_compat`).
+- `experimental.asyncContext` is what makes `ctx.event` work when server code calls an action. On edge presets it requires runtime `AsyncLocalStorage` support (for example Cloudflare's `nodejs_compat`).
 - A `.server.ts` module outside the project root is stubbed in the client build but never registered on the server — its ids resolve to a silent 404. Keep action modules inside the app.
 - `export *` from a `.server.ts` module is a build error. Export names must be statically knowable to generate client stubs.
 - The non-function export guard is best-effort. Exports with statically ambiguous initializers (identifiers, call expressions, conditional expressions) pass the build. Any export that resolves to a non-function at runtime is never registered; calling it returns a 404 — the value is neither executed nor leaked.

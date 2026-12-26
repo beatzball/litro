@@ -328,7 +328,7 @@ Files in `server/api/` are plain [H3](https://h3.dev) event handlers.
 
 ```typescript
 // server/api/hello.ts  →  GET /api/hello
-import { defineEventHandler } from "h3";
+import { defineEventHandler } from "nitro/h3";
 
 export default defineEventHandler((event) => {
   return { message: "Hello!", timestamp: new Date().toISOString() };

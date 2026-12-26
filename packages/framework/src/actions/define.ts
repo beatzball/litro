@@ -18,9 +18,9 @@ import type { StandardSchemaV1 } from './standard-schema.js';
 export const ACTION_CONFIG = Symbol.for('litro.action.config');
 
 export interface ActionContext {
-  /** The current H3 event. Defined during HTTP action calls; during
-   *  in-process SSR calls it comes from Nitro's async context
-   *  (experimental.asyncContext) and is undefined when that is unavailable. */
+  /** The H3 event of the request, also when server code calls the action
+   *  in-process. That needs Nitro's async context (experimental.asyncContext),
+   *  and it is undefined outside a request. */
   event: H3Event | undefined;
 }
 

@@ -11,3 +11,4 @@ Litro runs on Nitro v3 and h3 v2. **Every app has to change its `package.json`, 
 - OG images work in a server build. Before, every image was blank.
 - FAST and Elena load their DOM shim before all other server code, also when the bundler moves imports.
 - Vite 8.4.6 or newer is installed.
+- A Server Action that server code calls gets the real `ctx.event`, also in `litro dev` and when an API route, a middleware or another action calls it. Its cookies and headers reach the browser.

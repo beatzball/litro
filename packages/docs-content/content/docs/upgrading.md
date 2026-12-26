@@ -61,7 +61,7 @@ Most apps need no code change. These changes can show in an app:
 - **You run `vite build` yourself:** add `litroEntryPlugin()` to `vite.config.ts`, as described under 0.18.0. Without it the server code still ships.
 - **Cloudflare Pages:** set the output directory to `dist/server`. If it is `dist/`, the server code stays public after the update.
 - **Netlify and Vercel targets:** the server goes to `.netlify/functions-internal/` and `.vercel/output/`. Add `.netlify/` and `.vercel/` to `.gitignore`.
-- **Your config sets `output.dir` and `output.publicDir` to the same folder:** the server moves to `.nitro/output/server/`. Start it with `node .nitro/output/server/index.mjs`, or give `output.publicDir` a folder of its own.
+- **Your config sets `output.dir` and `output.publicDir` to the same folder:** the server moves to `node_modules/.nitro/output/server/`. Start it with `node node_modules/.nitro/output/server/index.mjs` (before litro 0.20, the folder is `.nitro/output/server/`), or give `output.publicDir` a folder of its own.
 - **Your config sets `modules`:** keep the ones that `ssrPreset()` and `ssgPreset()` return.
 
 Litro now installs Vite 8.3.7 or newer. If your app has an older Vite in its own `package.json`, it still builds, from Vite 5 on. Update it when you can, because older versions have a security problem in the dev server.

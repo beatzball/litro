@@ -319,12 +319,6 @@ named here too:
   accepts whatever h3 buffers into memory. A large upload is a memory
   problem, not a rejected request.
 
-One more is a dev-versus-production difference worth knowing before you build
-on it: `ctx.event` is `undefined` for in-process server-rendered calls **on the
-dev server**, because Nitro's async context is missing in the dev worker.
-Production has it. Code that reads `ctx.event` from `definePageData` works in
-production and breaks in dev, which is the wrong way round.
-
 ### OG image templates are flexbox-only
 
 The OG image generator uses Satori, which supports flexbox and nothing else. No
