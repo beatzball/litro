@@ -37,6 +37,7 @@ function fakeNitro(rootDir: string) {
       rootDir,
       output: { serverDir: '/out/server', publicDir: '/out/public' },
       virtual: {} as Record<string, string>,
+      polyfills: [] as string[],
       prerender: { routes: [] as string[] },
     },
     logger,
@@ -99,5 +100,27 @@ describe('pagesPlugin — dev:reload survives a scan that throws', () => {
     await hooks['dev:reload']();
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(virtual['#litro/page-manifest']).toContain('/:id');
+  });
+});
+
+describe('pagesPlugin — modules that must run before the pages', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each([
+    ['elena', /\/adapter\/elena\/ssr-shim\.js$/],
+    ['fast', /^@microsoft\/fast-ssr\/install-dom-shim\.js$/],
+  ])('puts the DOM shim of %s in the Nitro polyfills, once', async (adapter, shim) => {
+    vi.stubEnv('LITRO_ADAPTER', adapter);
+    const { nitro, hooks } = fakeNitro(await makeApp(['index.ts']));
+    await pagesPlugin(nitro);
+    await hooks['dev:reload']();
+    expect(nitro.options.polyfills).toEqual([expect.stringMatching(shim)]);
+  });
+
+  it('adds nothing for lit', async () => {
+    vi.stubEnv('LITRO_ADAPTER', 'lit');
+    const { nitro } = fakeNitro(await makeApp(['index.ts']));
+    await pagesPlugin(nitro);
+    expect(nitro.options.polyfills).toEqual([]);
   });
 });

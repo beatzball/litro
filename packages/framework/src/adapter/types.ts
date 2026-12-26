@@ -137,6 +137,18 @@ export interface FrameworkAdapter {
   manifestPreamble?(): string;
 
   /**
+   * Modules (absolute path, or package id the app can resolve) that must run before anything else on the server.
+   *
+   * The preamble cannot promise that. Rolldown writes the imports of external
+   * packages at the top of the bundle, in the order in which the modules that
+   * use them run. The pages run before the manifest that imports them, so the
+   * packages of the pages load before the packages of the preamble. Nitro loads
+   * its `polyfills` list first in every build, dev included, so the page scanner
+   * adds these modules to it.
+   */
+  serverPolyfills?(): string[];
+
+  /**
    * JavaScript code to append AFTER the page module imports and exports
    * in the generated `#litro/page-manifest` virtual module.
    *

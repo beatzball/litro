@@ -403,6 +403,10 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
     // the shim registry as a side effect of `.define()` during page module
     // evaluation.
     const adapter = await resolveAdapter();
+    // Checked for each scan, because a dev reload runs this again.
+    for (const id of adapter.serverPolyfills?.() ?? []) {
+      if (!nitro.options.polyfills.includes(id)) nitro.options.polyfills.push(id);
+    }
     const preamble =
       (adapter.manifestPreamble?.() ?? '') +
       (await appVersionStatement()) +

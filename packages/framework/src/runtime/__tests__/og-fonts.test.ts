@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { H3Event } from 'nitro/h3';
+import { readFile } from 'node:fs/promises';
+import { MONA_SANS_BOLD } from '../og-font.js';
 import { createOgHandler, needsSystemFonts } from '../og-handler.js';
 import type { OgHandlerConfig } from '../og-handler.js';
 
@@ -42,6 +44,11 @@ const SHAPE_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="3
 const TEXT_LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><text y="30" font-size="30" fill="red">L</text></svg>';
 
 describe('OG image fonts', () => {
+  it('carries the default font in the code, the same as the font file', async () => {
+    const file = await readFile(new URL('../../../assets/MonaSans-Bold.woff', import.meta.url));
+    expect(MONA_SANS_BOLD).toBe(file.toString('base64'));
+  });
+
   it('draws the default card without system fonts, byte for byte the same', async () => {
     const card = await render({ siteName: 'Site' });
     seen.force = true;

@@ -43,6 +43,15 @@ import { outputDirsModule } from './output-dirs.js';
 import { legacyDecorators } from './decorators.js';
 
 /**
+ * `satori`, which draws the OG images, uses `harfbuzzjs`. That package reads its
+ * `hb.wasm` from the folder of its own file, so it cannot be bundled. Nitro
+ * copies the package next to the server instead. The `*` asks for every file:
+ * the search for used files does not see the `.wasm` file. An app without an OG route
+ * never imports it, and then nothing is copied.
+ */
+const ogTraceDeps = ['harfbuzzjs*'];
+
+/**
  * Returns Nitro config for static site generation (SSG) mode.
  *
  * Spread into defineConfig() when LITRO_MODE=static:
@@ -54,6 +63,7 @@ export function ssgPreset(): Partial<NitroConfig> {
     preset: 'static',
     output,
     ...legacyDecorators,
+    traceDeps: ogTraceDeps,
     modules: [outputDirsModule(output, 'static'), staticSiteModule],
     prerender: {
       // crawlLinks discovers <a href> links in prerendered HTML output.
@@ -95,6 +105,7 @@ export function ssrPreset(preset = 'node-server'): Partial<NitroConfig> {
     preset,
     output,
     ...legacyDecorators,
+    traceDeps: ogTraceDeps,
     modules: [outputDirsModule(output, 'server')],
 
     // Enables Nitro's AsyncLocalStorage-based event context so in-process
