@@ -43,6 +43,7 @@ function fakeNitro(rootDir: string, publicAssets: Array<{ dir: string; baseURL: 
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const nitro = {
     options: {
+      devServer: {},
       rootDir,
       dev,
       output: { serverDir: '/out/server', publicDir: '/out/public' },
