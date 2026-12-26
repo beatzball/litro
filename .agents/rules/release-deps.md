@@ -22,7 +22,7 @@ Add a dependency by editing the `package.json` by hand, then run
 `pnpm install`. After any dependency change, read the lockfile diff.
 
 **Why:** `pnpm add` re-resolves the whole importer's peer graph. Adding one small
-dev dependency to `packages/litro-agent` moves nitropack's `vite` peer from 8.x
+dev dependency to `packages/litro-agent` moved Nitro's `vite` peer from 8.x
 down to 6.x and adds a second Vite install to `pnpm-lock.yaml`. It also sorts the
 whole dependency block in `package.json`. Neither change is related to the
 dependency you asked for.
@@ -41,7 +41,7 @@ benchmark apps and recipe templates.
 workspaces on the old range, and the check fails again on the next path.
 
 **Check:** `git grep -n '"<dep>"' -- '*package.json'` before and after the
-change. `h3` is declared in more than a dozen files.
+change. `nitro` is declared in more than a dozen files.
 
 ### REL-004 — The dependency audit uses a justified baseline
 
@@ -139,7 +139,7 @@ excluded it. Pack, then look inside.
 **When a target is missing, delete it before you build it.** A `.cjs` target on
 an ESM-only package needs a whole second build pass for every subpath, and it
 cannot work at all when the entry re-exports ESM-only dependencies — `lit`,
-`@lit-labs/ssr` and `nitropack` all expose no `require` condition. An honest
+`@lit-labs/ssr` and `nitro` all expose no `require` condition. An honest
 ESM-only manifest gives a consumer a clear error; a half-built dual package
 gives them a confusing one.
 

@@ -19,7 +19,7 @@ import { join } from 'pathe';
 import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, createRouter, toNodeListener } from 'h3';
+import { createApp, createRouter, toNodeListener } from 'nitro/h3';
 import { createAgentHandler, type AgentManifestEntry } from './handler.js';
 import { runTurn } from './loop.js';
 import { scriptedProvider } from '../providers/scripted.js';

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import pagesPlugin from '../pages.js';
 import { staticSiteModule } from '../ssg.js';
 
@@ -15,6 +15,7 @@ async function manifest(preset: string, isStatic: boolean): Promise<string> {
   for (const file of ['blog/[slug].ts', 'index.ts', 'zoo.ts']) writeFileSync(join(root, 'pages', file), '');
   const nitro = {
     options: {
+      plugins: [] as string[],
       rootDir: root,
       buildDir: join(root, '.nitro'),
       output: { dir: join(root, 'dist'), serverDir: join(root, 'dist/server'), publicDir: join(root, 'dist/public') },

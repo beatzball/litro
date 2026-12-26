@@ -13,7 +13,7 @@ This post explains what Nitro presets actually do, which ones work with Litro, a
 
 ## What Nitro Is
 
-Nitro is the server engine that powers Nuxt.js. It's a standalone package (`nitropack`) that handles routing, middleware, API handlers (via H3), and — most importantly — output targets.
+Nitro is the server engine that powers Nuxt.js. It's a standalone package (`nitro`) that handles routing, middleware, API handlers (via H3), and — most importantly — output targets.
 
 Litro's server is a Nitro server. You configure it directly through `nitro.config.ts` — Litro doesn't wrap or shadow Nitro's config. The one Litro-specific piece of configuration is the framework adapter, which you select by setting `process.env.LITRO_ADAPTER` at the top of `nitro.config.ts` (the scaffolded templates do this for you). Every H3 handler, every middleware, every route rule you configure goes through Nitro. If you've used Nuxt, you've already used Nitro.
 
@@ -36,12 +36,12 @@ These presets work with Litro today:
 
 | Preset | Command | Output |
 |--------|---------|--------|
-| `node` (default) | `litro build` | `dist/server/server/index.mjs` — Node.js ESM server |
+| `node-server` (default) | `litro build` | `dist/server/server/index.mjs` — Node.js ESM server |
 | `node-cluster` | `NITRO_PRESET=node-cluster litro build` | Clustered Node.js for multi-core use |
 | `vercel` | `NITRO_PRESET=vercel litro build` | `.vercel/output/` (server and static files) |
 | `cloudflare_module` (Workers) | `NITRO_PRESET=cloudflare_module litro build` | `dist/server/server/` and `dist/server/public/` for `wrangler deploy` |
-| `cloudflare-pages` | `NITRO_PRESET=cloudflare-pages litro build` | `dist/server/` — set this folder, not `dist/`, as the output directory in Cloudflare Pages |
-| `netlify` | `NITRO_PRESET=netlify litro build` | `.netlify/functions-internal/` (server) and `dist/` (publish directory) |
+| `cloudflare_pages` | `NITRO_PRESET=cloudflare_pages litro build` | `dist/server/` — set this folder, not `dist/`, as the output directory in Cloudflare Pages |
+| `netlify` | `NITRO_PRESET=netlify litro build` | `.netlify/v1/functions/` (server) and `dist/` (publish directory) |
 | `aws-lambda` | `NITRO_PRESET=aws-lambda litro build` | Lambda handler bundle |
 | `deno-deploy` | `NITRO_PRESET=deno-deploy litro build` | Deno-compatible output |
 | `bun` | `NITRO_PRESET=bun litro build` | Bun-compatible server |
@@ -53,9 +53,9 @@ You can also set the preset in your config:
 
 ```ts
 // nitro.config.ts
-import { defineNitroConfig } from 'nitropack/config';
+import { defineConfig } from 'nitro';
 
-export default defineNitroConfig({
+export default defineConfig({
   preset: 'vercel',
 });
 ```
@@ -68,50 +68,15 @@ NITRO_PRESET=cloudflare_module litro build
 
 ## Edge Adapters — Two Things to Know
 
-Deploying to Cloudflare Workers or Vercel Edge requires two configuration additions. Both are in `nitro.config.ts`.
+Two things used to need work on an edge target. Since Litro 0.20, which runs on Nitro v3, both are done for you.
 
-### 1. Inline `@lit-labs/ssr`
+### 1. `@lit-labs/ssr` is in the bundle
 
-Cloudflare Workers and Vercel Edge Functions don't use Node.js module resolution — they run in a V8 isolate. `@lit-labs/ssr` relies on `node:` built-ins in some of its internal paths.
+Cloudflare Workers don't use Node.js module resolution — they run in a V8 isolate, with no `node_modules` folder. Nitro v3 puts every package in the server bundle, `@lit-labs/ssr` included, so there is nothing to configure.
 
-By default, Nitro marks `@lit-labs/ssr` as an external dependency and expects the runtime to provide it. Edge runtimes can't. The fix is to tell Nitro to inline it — bundle it directly into the output:
+### 2. The stream is a web stream
 
-```ts
-// nitro.config.ts
-export default defineNitroConfig({
-  preset: 'cloudflare_module',
-  externals: {
-    inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
-  },
-});
-```
-
-Without this, you'll get a module-not-found error at runtime on Workers.
-
-### 2. Streaming API Differences
-
-Litro's adapter contract is `renderPage(tag, serverData): AsyncIterable<string>`. The framework wraps that iterable with `iterableToReadable()` (`packages/framework/src/adapter/stream.ts`) — a small Node.js `Readable` adapter — and hands it to Nitro's `sendStream()`. Node `Readable` is not available in Cloudflare Workers or other edge runtimes that lack Node stream APIs.
-
-For edge targets, wrap the same `AsyncIterable<string>` in a WHATWG `ReadableStream` instead:
-
-```ts
-const ssrIterable = adapter.renderPage(tag, serverData);
-
-// Node.js targets — the default Litro pipeline handles this via iterableToReadable
-return sendStream(event, iterableToReadable(ssrIterable));
-
-// Edge targets — wrap in WHATWG ReadableStream
-return new Response(new ReadableStream({
-  async start(controller) {
-    for await (const chunk of ssrIterable) {
-      controller.enqueue(new TextEncoder().encode(chunk));
-    }
-    controller.close();
-  },
-}));
-```
-
-Litro's built-in page handler uses the Node path. If you're writing a custom handler for an edge target, keep the runtime difference in mind.
+Litro's adapter contract is `renderPage(tag, serverData): AsyncIterable<string>`. The framework wraps that iterable in a WHATWG `ReadableStream` and returns it as a `Response`. Every runtime has both, so the same code runs on Node and on Workers.
 
 ## Vercel Deployment Example
 

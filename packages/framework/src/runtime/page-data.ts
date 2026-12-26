@@ -15,12 +15,12 @@
  *
  * Import discipline:
  *   - `definePageData` must only be imported in page source files and server
- *     code. It references `H3Event` from 'h3', which is server-only.
+ *     code. It references `H3Event` from 'nitro/h3', which is server-only.
  *   - `getServerData` is safe to import client-side; it guards on
  *     `typeof document === 'undefined'` and never imports any server module.
  */
 
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 
 /**
  * The shape produced by `definePageData()`.

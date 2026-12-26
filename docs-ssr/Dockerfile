@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 
 RUN npm install -g pnpm@9
 
@@ -32,7 +32,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @beatzball/litro-docs-ssr build
 
 # Stage 2: Runtime
-FROM node:20-slim
+FROM node:24-slim
 
 WORKDIR /app
 COPY --from=builder /app/docs-ssr/dist/ dist/

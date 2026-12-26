@@ -67,7 +67,7 @@ describe('contentPlugin in SSR (production) mode', () => {
     roots.push(rootDir);
 
     const nitro = makeProdNitro(rootDir);
-    await contentPlugin(nitro as Parameters<typeof contentPlugin>[0]);
+    await contentPlugin(nitro as unknown as Parameters<typeof contentPlugin>[0]);
 
     const stubPath = join(rootDir, 'server/stubs/litro-content.js');
     expect(existsSync(stubPath)).toBe(true);
@@ -88,7 +88,7 @@ describe('contentPlugin in SSR (production) mode', () => {
     roots.push(rootDir);
 
     const nitro = makeProdNitro(rootDir);
-    await contentPlugin(nitro as Parameters<typeof contentPlugin>[0]);
+    await contentPlugin(nitro as unknown as Parameters<typeof contentPlugin>[0]);
 
     expect(nitro._registeredHooks).not.toContain('close');
   });
@@ -100,7 +100,7 @@ describe('contentPlugin in SSR (production) mode', () => {
     const nitro = makeProdNitro(rootDir);
     // Allow alias mutation.
     (nitro.options as Record<string, unknown>).alias = {};
-    await contentPlugin(nitro as Parameters<typeof contentPlugin>[0]);
+    await contentPlugin(nitro as unknown as Parameters<typeof contentPlugin>[0]);
 
     const alias = (nitro.options as Record<string, unknown>).alias as Record<string, string>;
     expect(alias['litro:content']).toBeDefined();

@@ -20,21 +20,30 @@ export interface PrerenderPage {
   module?: Record<string, unknown>;
 }
 
+/** The outcome of `generateRoutes()`, as JSON. */
+export interface PrerenderResult {
+  warnings: string[];
+  error?: { message: string; stack?: string };
+}
+
 interface PrerenderGlobals {
   /** Set by the page manifest; removed by the first page that is rendered. */
   __litro_prerender_pages__?: PrerenderPage[];
-  /** How it went, for `reportPrerenderRoutes()` in the same process. */
-  __litro_prerender_result__?: 'done' | Error;
+  /**
+   * Where to write how it went, for `reportPrerenderRoutes()`. Nitro renders in
+   * a worker thread, so the build cannot read a global that is set here.
+   */
+  __litro_prerender_result_file__?: string;
 }
 
 const store = globalThis as PrerenderGlobals;
 
-async function routesOf(page: PrerenderPage): Promise<string[]> {
+async function routesOf(page: PrerenderPage, warnings: string[]): Promise<string[]> {
   if (!page.module) return [page.path];
 
   const { generateRoutes } = page.module;
   if (typeof generateRoutes !== 'function') {
-    console.warn(
+    warnings.push(
       `[litro:ssg] ${page.file} has no generateRoutes export, so only the ${page.path} pages ` +
       `that another page links to are in the static site.`,
     );
@@ -64,19 +73,15 @@ export async function takePrerenderRoutes(): Promise<string[]> {
   const pages = store.__litro_prerender_pages__;
   if (!pages) return [];
   delete store.__litro_prerender_pages__;
+  const result: PrerenderResult = { warnings: [] };
+  let routes: string[] = [];
   try {
-    const routes = (await Promise.all(pages.map(routesOf))).flat();
-    store.__litro_prerender_result__ = 'done';
-    return [...new Set(routes)];
+    routes = (await Promise.all(pages.map((page) => routesOf(page, result.warnings)))).flat();
   } catch (err) {
-    store.__litro_prerender_result__ = err as Error;
-    return [];
+    result.error = { message: (err as Error).message, stack: ((err as Error).cause as Error | undefined)?.stack };
   }
-}
-
-/** Reads and clears the outcome of the last prerender in this process. */
-export function takePrerenderResult(): 'done' | Error | undefined {
-  const result = store.__litro_prerender_result__;
-  delete store.__litro_prerender_result__;
-  return result;
+  const file = store.__litro_prerender_result_file__;
+  // Not an import: this module is also in bundles for hosts without a disk.
+  if (file) process.getBuiltinModule('node:fs').writeFileSync(file, JSON.stringify(result));
+  return [...new Set(routes)];
 }

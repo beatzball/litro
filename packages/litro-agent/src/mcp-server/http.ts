@@ -37,10 +37,9 @@ import {
   getRouterParam,
   setResponseHeader,
   setResponseStatus,
-  toWebRequest,
   type EventHandler,
   type H3Event,
-} from 'h3';
+} from 'nitro/h3';
 import { AgentError, errorPayload } from '../errors.js';
 import { buildAgent, type AgentManifestEntry } from '../runtime/agent.js';
 import { loadPackedApps } from './apps.js';
@@ -58,6 +57,7 @@ import {
 } from './core.js';
 import {
   checkOrigin,
+  isDevServer,
   checkToken,
   resolveGateConfig,
   type GateOverrides,
@@ -113,7 +113,7 @@ type WebTransportCtor =
  * `StreamableHTTPServerTransport`: the Node one is a wrapper that wants an
  * `IncomingMessage` and a `ServerResponse`, which only exist on a Node preset.
  * The web one takes a `Request` and returns a `Response`, which is what
- * `toWebRequest(event)` gives and what h3 sends back — so the same route works
+ * `event.req` gives and what h3 sends back — so the same route works
  * on every preset Nitro deploys to, and the streaming body is handed over
  * rather than copied.
  */
@@ -158,11 +158,7 @@ function applyPreflight(event: H3Event): void {
     'access-control-allow-headers',
     'authorization, content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id',
   );
-  setResponseHeader(event, 'access-control-max-age', 600);
-}
-
-function isDev(): boolean {
-  return (process as unknown as { dev?: boolean }).dev === true;
+  setResponseHeader(event, 'access-control-max-age', '600');
 }
 
 /** An error answered as JSON, with the status the gate chose. Not a JSON-RPC
@@ -170,7 +166,7 @@ function isDev(): boolean {
  *  dressing it as `-32000` would tell a client the server answered when it did
  *  not. */
 function sendGateError(event: H3Event, err: unknown): string {
-  const payload = errorPayload(err, isDev());
+  const payload = errorPayload(err, isDevServer());
   setResponseStatus(event, payload.status);
   setResponseHeader(event, 'content-type', 'application/json; charset=utf-8');
   return JSON.stringify(payload);
@@ -391,15 +387,13 @@ async function handleMcpRequest(
 
   await mcp.connect(transport);
 
-  // `toWebRequest` reads the body as a stream, so nothing is parsed here and
-  // `parsedBody` is not passed: the transport decides what a valid MCP message
+  // `event.req` is the web request with its body unread. Nothing is parsed here
+  // and `parsedBody` is not passed: the transport decides what a valid MCP message
   // is, and a body this route pre-parsed would be this route's reading of the
   // protocol rather than the SDK's (AGENT-012).
-  const request = toWebRequest(event);
-
   let response: Response;
   try {
-    response = await transport.handleRequest(request);
+    response = await transport.handleRequest(event.req);
   } catch (err) {
     await transport.close();
     throw err;
@@ -410,13 +404,17 @@ async function handleMcpRequest(
   // would cut the stream off before the first message.
   if (!response.body) {
     await transport.close();
-    return response;
   }
 
-  return new Response(closeWhenDone(response.body, transport, deps.log), {
+  // h3 adds the headers set on the event to a successful `Response` only. The
+  // transport answers 400 and 406 itself, and a browser cannot read those
+  // without the CORS headers, so they are copied here.
+  const headers = new Headers(response.headers);
+  if (response.status >= 400) event.res.headers.forEach((value, name) => headers.set(name, value));
+  return new Response(response.body && closeWhenDone(response.body, transport, deps.log), {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers,
+    headers,
   });
 }
 

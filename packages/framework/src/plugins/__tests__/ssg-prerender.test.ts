@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { build, copyPublicAssets, createNitro, prepare, prerender } from 'nitropack/core';
-import type { Nitro, NitroConfig } from 'nitropack';
+import { build, copyPublicAssets, createNitro, prepare, prerender } from 'nitro/builder';
+import type { Nitro, NitroConfig } from 'nitro/types';
 import { ssgPreset, ssrPreset } from '../../config/presets.js';
 import type { LitroRoute } from '../../types/route.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from '../ssg.js';
@@ -16,7 +16,7 @@ const APP_CONFIG = '__litro_ssg_test_config__';
 let root: string;
 beforeEach(() => {
   vi.stubEnv('NITRO_PRESET', undefined);
-  // Inside the package, so the bundle finds h3 and nitropack.
+  // Inside the package, so the bundle finds nitro.
   root = mkdtempSync(join(FRAMEWORK, '.tmp-ssg-'));
 });
 afterEach(() => {
@@ -43,11 +43,11 @@ async function buildSite(
   mkdirSync(join(root, 'server/routes'), { recursive: true });
   writeFileSync(
     join(root, 'server/routes/[...].mjs'),
-    `import { defineEventHandler, getRequestURL, setResponseHeader } from 'h3';
-     import '#test-manifest';
+    `import { defineEventHandler, getRequestURL, setResponseHeader } from 'nitro/h3';
+     import { pages } from '#test-manifest';
      import { takePrerenderRoutes } from ${JSON.stringify(join(FRAMEWORK, 'src/runtime/prerender-routes.ts'))};
      export default defineEventHandler(async (event) => {
-       const routes = await takePrerenderRoutes();
+       const routes = pages.length ? await takePrerenderRoutes() : [];
        setResponseHeader(event, 'x-nitro-prerender', routes.map(encodeURIComponent).join(','));
        setResponseHeader(event, 'content-type', 'text/html');
        return '<p>' + decodeURI(getRequestURL(event).pathname) + '</p>';
@@ -55,7 +55,7 @@ async function buildSite(
   );
   writeFileSync(join(root, 'nitro.config.mjs'), `export default globalThis.${APP_CONFIG};\n`);
   (globalThis as Record<string, unknown>)[APP_CONFIG] = {
-    srcDir: 'server',
+    serverDir: 'server',
     logLevel: 0,
     compatibilityDate: '2025-01-01',
     ...config,
@@ -64,7 +64,7 @@ async function buildSite(
         reportPrerenderRoutes(nitro);
         nitro.options.virtual['#test-manifest'] =
           files.map((_, i) => `import * as _page${i} from ${JSON.stringify(join(root, `page${i}.ts`))};`).join('\n') +
-          `\nglobalThis.__litro_test_pages__ = [${files.map((_, i) => `_page${i}`)}];` +
+          `\nexport const pages = [${files.map((_, i) => `_page${i}`)}];\n` +
           prerenderPagesStatement(nitro, files.map((file) => ({ file, route: route(pages[file][0]) })));
       },
     },
@@ -111,14 +111,6 @@ describe('static build', () => {
            export default class TagPage { @state() declare serverData: { tag: string } | null; }
            export async function generateRoutes(): Promise<string[]> { return ['/tags/welcome']; }`,
         ],
-      },
-      {
-        ...ssgPreset(),
-        esbuild: {
-          options: {
-            tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
-          },
-        },
       },
     );
     expect(has('tags/welcome')).toBe(true);

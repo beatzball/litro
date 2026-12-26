@@ -613,7 +613,7 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
   // The fetcher and what only it uses run on the server. In the browser build
   // they would be public. See BUILD-012.
   const planted = [FETCHER_MARKER, HELPER_MARKER];
-  const serverOutput = ['dist/server', '.nitro'].map((d) => join(dir, d)).filter((d) => existsSync(d));
+  const serverOutput = ['dist/server', 'node_modules/.nitro'].map((d) => join(dir, d)).filter((d) => existsSync(d));
   const unplanted = planted.filter((m) => !serverOutput.some((d) => grepDir(d, m)));
   const leaked = [...planted, EXPORT_MARKER].filter((m) => grepDir(join(dir, 'dist/client'), m));
   if (unplanted.length > 0 || leaked.length > 0) {

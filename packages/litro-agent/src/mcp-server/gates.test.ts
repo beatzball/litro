@@ -98,14 +98,13 @@ describe('isDevServer', () => {
     expect(isDevServer({ LITRO_DEV: '1' })).toBe(false);
   });
 
-  it('reads a Nitro dev worker, for a project driven by `nitro dev`', () => {
-    expect(isDevServer({ NITRO_DEV_WORKER_ID: '0' })).toBe(true);
+  it('does not trust the marker of a Nitro v2 dev worker, which Nitro v3 never sets', () => {
+    expect(isDevServer({ NITRO_DEV_WORKER_ID: '0' })).toBe(false);
   });
 
   it('is false for a build, where NODE_ENV is the only thing set', () => {
-    // MEASURED on nitropack 2.13.4: a built server has NODE_ENV=production and
-    // `process.dev === false`; a dev worker has neither. So NODE_ENV is not a
-    // signal here — a deployment that never set it must not read as local.
+    // NODE_ENV is not a signal: a deployment that never set it must not read
+    // as local.
     expect(isDevServer({ NODE_ENV: 'production' })).toBe(false);
     expect(isDevServer({})).toBe(false);
     expect(isDevServer({ NODE_ENV: 'development' })).toBe(false);

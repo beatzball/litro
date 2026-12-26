@@ -16,7 +16,7 @@
  * — the adapter does NOT define a component authoring API.
  */
 
-import type { NitroConfig } from 'nitropack';
+import type { NitroConfig } from 'nitro/types';
 import type { Plugin as VitePlugin } from 'vite';
 
 /** Supported adapter names. */
@@ -135,6 +135,18 @@ export interface FrameworkAdapter {
    * Return an empty string if no preamble is needed.
    */
   manifestPreamble?(): string;
+
+  /**
+   * Modules (absolute path, or package id the app can resolve) that must run before anything else on the server.
+   *
+   * The preamble cannot promise that. Rolldown writes the imports of external
+   * packages at the top of the bundle, in the order in which the modules that
+   * use them run. The pages run before the manifest that imports them, so the
+   * packages of the pages load before the packages of the preamble. Nitro loads
+   * its `polyfills` list first in every build, dev included, so the page scanner
+   * adds these modules to it.
+   */
+  serverPolyfills?(): string[];
 
   /**
    * JavaScript code to append AFTER the page module imports and exports

@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
@@ -11,7 +11,7 @@ import { CONTENT_DIR } from '@beatzball/litro-docs-content';
 const basePath = process.env.LITRO_BASE_PATH ?? '';
 const ssg = ssgPreset();
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssg,
   // Nitro defaults to crawling from '/' when prerender.routes is empty.
   // Explicit routes are required for non-HTML responses that crawlLinks
@@ -42,32 +42,22 @@ export default defineNitroConfig({
     ],
   },
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
-    { dir: '../dist/client', baseURL: `${basePath}/_litro/` },
-    { dir: '../public',      baseURL: '/',        maxAge: 0 },
+    { dir: 'dist/client', baseURL: `${basePath}/_litro/` },
+    { dir: 'public',      baseURL: '/',        maxAge: 0 },
     { dir: CONTENT_DIR,      baseURL: '/content/', maxAge: 86400 },
-    { dir: '../node_modules/@shoelace-style/shoelace/dist/assets', baseURL: '/shoelace/assets/', maxAge: 604800 },
-    { dir: '../node_modules/@shoelace-style/shoelace/dist/themes', baseURL: '/shoelace/themes/', maxAge: 604800 },
+    { dir: 'node_modules/@shoelace-style/shoelace/dist/assets', baseURL: '/shoelace/assets/', maxAge: 604800 },
+    { dir: 'node_modules/@shoelace-style/shoelace/dist/themes', baseURL: '/shoelace/themes/', maxAge: 604800 },
   ],
 
-  externals: { inline: ['@lit-labs/ssr', '@lit-labs/ssr-client', '@beatzball/litro-docs-ui', 'satori'] },
-
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
+  noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client', '@beatzball/litro-docs-ui', 'satori'],
 
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -83,6 +73,8 @@ export default defineNitroConfig({
       await ogPlugin(nitro, { siteName: 'Litro' });
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2025-01-01',
 

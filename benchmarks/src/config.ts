@@ -47,7 +47,7 @@ export const APPS_DIR = new URL('../apps/', import.meta.url).pathname;
  * the app's own node_modules and leaves out the ones that are not installed.
  */
 const LITRO_CORE_PKGS = ['@beatzball/litro', '@beatzball/litro-router'] as const;
-const LITRO_BUILD_PKGS = ['nitropack', 'vite'] as const;
+const LITRO_BUILD_PKGS = ['nitro', 'rolldown', 'vite'] as const;
 const LITRO_VERSION_PKGS = [
   ...LITRO_CORE_PKGS,
   'lit',
@@ -66,7 +66,7 @@ const TANSTACK_VERSION_PKGS = ['@tanstack/react-start', '@tanstack/react-router'
  * timed build, so each run is a cold build rather than an incremental rebuild.
  * Nuxt 4 writes its build cache under `node_modules/.cache/nuxt`, not `.nuxt`.
  */
-const LITRO_CACHE_DIRS = ['.nitro', '.litro', 'node_modules/.vite'] as const;
+const LITRO_CACHE_DIRS = ['node_modules/.nitro', '.litro', 'node_modules/.vite'] as const;
 const NUXT_CACHE_DIRS = ['.nuxt', '.output', 'node_modules/.cache'] as const;
 const NEXT_CACHE_DIRS = ['.next'] as const;
 const TANSTACK_CACHE_DIRS = ['dist', '.tanstack', 'node_modules/.vite'] as const;

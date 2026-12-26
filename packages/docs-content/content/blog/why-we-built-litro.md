@@ -39,7 +39,7 @@ The SSR story for Lit is mature. `@lit-labs/ssr` renders Lit components to Decla
 
 ## The Nitro Decision
 
-We could have written a custom server. Nuxt's team did — then they extracted it as [Nitro](https://nitro.unjs.io) and open-sourced it, because writing a production-ready server that deploys to Node.js, Cloudflare Workers, Vercel Edge, Netlify, Deno, and Bun is a significant amount of work.
+We could have written a custom server. Nuxt's team did — then they extracted it as [Nitro](https://nitro.build) and open-sourced it, because writing a production-ready server that deploys to Node.js, Cloudflare Workers, Vercel Edge, Netlify, Deno, and Bun is a significant amount of work.
 
 Nitro handles all of this:
 

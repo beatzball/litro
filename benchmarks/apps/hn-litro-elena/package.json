@@ -14,12 +14,12 @@
     "@beatzball/litro": "workspace:*",
     "@beatzball/litro-router": "workspace:*",
     "@elenajs/core": "1.0.0",
-    "@elenajs/ssr": "1.0.0-alpha.10",
-    "h3": "^1.15.6"
+    "@elenajs/ssr": "1.0.0-alpha.10"
   },
   "devDependencies": {
-    "nitropack": "^2.13.4",
-    "vite": "^8.3.7",
+    "nitro": "^3.0.26122300",
+    "rolldown": "^1.6.0",
+    "vite": "^8.4.6",
     "typescript": "^5.7.3"
   }
 }

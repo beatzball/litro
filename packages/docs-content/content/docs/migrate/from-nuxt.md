@@ -129,14 +129,14 @@ export default defineEventHandler(async () => {
 **Litro — `server/api/posts.ts`:**
 
 ```ts
-import { defineEventHandler } from 'h3';
+import { defineEventHandler } from 'nitro/h3';
 
 export default defineEventHandler(async () => {
   return await fetchPostsFromDb();
 });
 ```
 
-Add `import { defineEventHandler } from 'h3'` and the rest copies verbatim.
+Add `import { defineEventHandler } from 'nitro/h3'` and the rest copies verbatim.
 
 ## Navigation
 
@@ -198,7 +198,7 @@ export default defineNuxtConfig({
 
 ```ts
 // nitro.config.ts (Litro)
-export default defineNitroConfig({
+export default defineConfig({
   routeRules: {
     '/api/**': { cors: true },
   },

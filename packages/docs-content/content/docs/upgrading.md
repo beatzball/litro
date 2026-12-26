@@ -18,6 +18,16 @@ pnpm update @beatzball/litro @beatzball/litro-router
 
 Full change lists live in each package's CHANGELOG on npm or in the repository.
 
+## litro 0.20.0
+
+### Litro runs on Nitro v3
+
+Every app has to change its `package.json`, its `nitro.config.ts` and its files in `server/`. Node.js 22.22.0 is the new minimum. Follow [Upgrading to Nitro v3](/docs/upgrading-to-nitro-v3).
+
+### OG images work in a server build
+
+A server build used to answer every `/__og/*.png` request with a blank image. It now draws them. You do not have to change anything.
+
 ## litro 0.19.0
 
 ### The first load keeps the server's page (issue 336)
@@ -51,7 +61,7 @@ Most apps need no code change. These changes can show in an app:
 - **You run `vite build` yourself:** add `litroEntryPlugin()` to `vite.config.ts`, as described under 0.18.0. Without it the server code still ships.
 - **Cloudflare Pages:** set the output directory to `dist/server`. If it is `dist/`, the server code stays public after the update.
 - **Netlify and Vercel targets:** the server goes to `.netlify/functions-internal/` and `.vercel/output/`. Add `.netlify/` and `.vercel/` to `.gitignore`.
-- **Your config sets `output.dir` and `output.publicDir` to the same folder:** the server moves to `.nitro/output/server/`. Start it with `node .nitro/output/server/index.mjs`, or give `output.publicDir` a folder of its own.
+- **Your config sets `output.dir` and `output.publicDir` to the same folder:** the server moves to `node_modules/.nitro/output/server/`. Start it with `node node_modules/.nitro/output/server/index.mjs` (before litro 0.20, the folder is `.nitro/output/server/`), or give `output.publicDir` a folder of its own.
 - **Your config sets `modules`:** keep the ones that `ssrPreset()` and `ssgPreset()` return.
 
 Litro now installs Vite 8.3.7 or newer. If your app has an older Vite in its own `package.json`, it still builds, from Vite 5 on. Update it when you can, because older versions have a security problem in the dev server.
@@ -75,7 +85,7 @@ Make two changes to an existing app.
    },
    ```
 
-   Also remove `maxAge` from the `publicAssets` entry for `/_litro/`, so it reads `{ dir: '../dist/client', baseURL: '/_litro/' }`. Nitro turns that `maxAge` into a `/_litro/**` immutable rule of its own. On the Node server the more specific `/_litro/app.js` rule wins, but a static host preset writes both rules into its headers file, and the host decides which applies.
+   Also remove `maxAge` from the `publicAssets` entry for `/_litro/`, so it reads `{ dir: 'dist/client', baseURL: '/_litro/' }`. Nitro turns that `maxAge` into a `/_litro/**` immutable rule of its own. On the Node server the more specific `/_litro/app.js` rule wins, but a static host preset writes both rules into its headers file, and the host decides which applies.
 
    If you serve a static build from your own web server, do the same there. For nginx, use `location /_litro/assets/` for the immutable rule and `location = /_litro/app.js { add_header Cache-Control "no-cache"; }`.
 
@@ -108,7 +118,7 @@ As of `@beatzball/litro` 0.12.1, dev can serve the **live source entry** through
 
 **Upgrading alone changes nothing.** The live entry only activates when your app's Vite dev middleware is built from the framework's `litroViteDevConfig()` helper. Apps scaffolded before 0.12.1 run an older middleware and keep their previous dev behavior after upgrading.
 
-To opt in, replace your `server/middleware/vite-dev.ts` with the current version:
+To opt in, replace your `server/middleware/vite-dev.ts` with the current version. This one is for Litro 0.20 and newer:
 
 ```ts
 /**
@@ -132,11 +142,11 @@ To opt in, replace your `server/middleware/vite-dev.ts` with the current version
  *   BEFORE the router, giving Vite first access to every request.
  *
  * Bundle size:
- *   Nitro's Rollup replaces process.dev with false in production builds.
+ *   Nitro's Rollup replaces import.meta.dev with false in production builds.
  *   DCE then eliminates the entire handler body — including the dynamic
  *   import('vite') call — so vite is NOT copied to the production output.
  */
-import { defineEventHandler, fromNodeMiddleware } from 'h3';
+import { defineEventHandler, fromNodeMiddleware, type NodeMiddleware } from 'nitro/h3';
 import { litroViteDevConfig, warmupLitroViteServer } from '@beatzball/litro/runtime/vite-dev.js';
 
 // Singleton: initialize once on the first dev request, then reuse.
@@ -145,19 +155,18 @@ import { litroViteDevConfig, warmupLitroViteServer } from '@beatzball/litro/runt
 let viteHandlerPromise: Promise<ReturnType<typeof fromNodeMiddleware>> | null = null;
 
 export default defineEventHandler(async (event) => {
-  // process.dev is a Rollup-defined constant: true in dev, false in prod.
+  // import.meta.dev is a Rollup-defined constant: true in dev, false in prod.
   // In production, Rollup constant-folds this to `if (true) return;` and
   // DCE removes everything below — including import('vite') — so vite is
   // never included in the production bundle.
-  // At runtime in dev, NITRO_DEV_WORKER_ID is a belt-and-suspenders guard.
-  if (!process.dev || !process.env.NITRO_DEV_WORKER_ID) return;
+  if (!import.meta.dev) return;
 
   if (!viteHandlerPromise) {
     // Extract Nitro's underlying HTTP server from the first request's socket.
     // Passing it as hmr.server tells Vite to attach its WebSocket upgrade
     // handler to the *existing* server instead of opening a new standalone
     // WebSocket server that would conflict with Nitro's port.
-    const httpServer = (event.node.req.socket as import('node:net').Socket & {
+    const httpServer = (event.node!.req.socket as import('node:net').Socket & {
       server?: import('node:http').Server;
     }).server;
 
@@ -173,7 +182,7 @@ export default defineEventHandler(async (event) => {
         // happens mid-load and triggers a full-page reload that can duplicate
         // the SSR'd DOM during hydration.
         await warmupLitroViteServer(server);
-        return fromNodeMiddleware(server.middlewares);
+        return fromNodeMiddleware(server.middlewares as unknown as NodeMiddleware);
       });
   }
 

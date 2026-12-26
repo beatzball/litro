@@ -38,7 +38,7 @@
  * boundaries: this package must not import framework plugin internals).
  * Keep both in sync by hand if the convention ever changes.
  */
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import fastGlob from 'fast-glob';
 import { resolve, join, relative, basename, dirname, extname } from 'pathe';
 import { writeFile, mkdir, readFile, stat } from 'node:fs/promises';
@@ -252,7 +252,7 @@ export default createAgentHandler(agentEntries, agentConfig);
 async function writeStub(rootDir: string, relPath: string, content: string): Promise<void> {
   const abs = resolve(rootDir, relPath);
   await mkdir(join(abs, '..'), { recursive: true });
-  // Skip identical writes: server/stubs/ sits inside Nitro's watched srcDir,
+  // Skip identical writes: server/stubs/ sits inside Nitro's watched serverDir,
   // so an unconditional write on every dev:reload re-triggers the watcher and
   // the dev server reload-loops forever.
   try {

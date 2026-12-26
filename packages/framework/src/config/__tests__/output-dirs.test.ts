@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { createNitro, prepare } from 'nitropack/core';
-import type { Nitro, NitroConfig } from 'nitropack';
+import { createNitro, prepare } from 'nitro/builder';
+import type { Nitro, NitroConfig } from 'nitro/types';
 import { ssgPreset, ssrPreset } from '../presets.js';
 import { isInside, keepServerPrivate } from '../output-dirs.js';
 import pagesPlugin from '../../plugins/pages.js';
@@ -44,10 +44,10 @@ afterEach(async () => {
 
 async function load(config: NitroConfig, options: { dev?: boolean } = {}): Promise<Nitro> {
   (globalThis as Record<string, unknown>)[APP_CONFIG] = {
-    srcDir: 'server',
+    serverDir: 'server',
     logLevel: 0,
     compatibilityDate: '2025-01-01',
-    publicAssets: [{ dir: '../dist/client', baseURL: '/_litro/' }],
+    publicAssets: [{ dir: 'dist/client', baseURL: '/_litro/' }],
     ...config,
   };
   const nitro = await createNitro({ rootDir: root, dev: options.dev ?? false });
@@ -68,13 +68,13 @@ const clientDir = (nitro: Nitro) =>
   nitro.options.publicAssets.find((asset: { dir: string; baseURL?: string }) => asset.baseURL?.endsWith('/_litro'))!.dir;
 
 const NETLIFY = {
-  dir: '.netlify/functions-internal',
-  server: '.netlify/functions-internal/server',
+  dir: '.netlify/v1/functions',
+  server: '.netlify/v1/functions/server',
   public: 'dist',
 };
 const VERCEL = {
   dir: '.vercel/output',
-  server: '.vercel/output/functions/__fallback.func',
+  server: '.vercel/output/functions/__server.func',
   public: '.vercel/output/static',
 };
 const DIST_SERVER = {
@@ -87,8 +87,6 @@ describe('output folders per target', () => {
   it.each([
     ['netlify', NETLIFY],
     ['vercel', VERCEL],
-    ['vercel-edge', VERCEL],
-    ['vercel_edge', VERCEL],
     ['node-server', DIST_SERVER],
     ['node-cluster', DIST_SERVER],
     ['bun', DIST_SERVER],
@@ -124,10 +122,16 @@ describe('output folders per target', () => {
     expect(folders(nitro).public).toBe('dist/shop');
   });
 
-  it('handles the older target Nitro picks without a compatibilityDate', async () => {
+  // Nitro v2 picked `netlify-legacy` here. Nitro v3 has one Netlify target.
+  it('handles Netlify without a compatibilityDate', async () => {
     const nitro = await load({ ...ssrPreset('netlify'), compatibilityDate: undefined });
-    expect(nitro.options.preset).toBe('netlify-legacy');
+    expect(nitro.options.preset).toBe('netlify');
     expect(folders(nitro)).toEqual(NETLIFY);
+  });
+
+  it.each(['vercel-edge', 'vercel_edge', 'azure'])('refuses %s, which Nitro v3 removed', async (preset) => {
+    vi.stubEnv('NITRO_PRESET', preset);
+    await expect(load(ssrPreset())).rejects.toThrow('Nitro entry is missing');
   });
 
   it('keeps an output the app chose', async () => {
@@ -150,8 +154,8 @@ describe('the server bundle is never in the public folder', () => {
   }
 
   it.each([
-    'netlify', 'netlify-edge', 'vercel', 'vercel-edge', 'node', 'node-server', 'node-cluster', 'bun',
-    'aws-lambda', 'deno-deploy', 'deno-server', 'azure', 'cloudflare_module',
+    'netlify', 'netlify-edge', 'vercel', 'node', 'node-server', 'node-cluster', 'bun',
+    'aws-lambda', 'deno-deploy', 'deno-server', 'azure-swa', 'cloudflare_module',
   ])('for %s, in server and static mode', async (preset) => {
     vi.stubEnv('NITRO_PRESET', preset);
     for (const config of [ssrPreset(), ssgPreset()]) {
@@ -164,14 +168,14 @@ describe('the server bundle is never in the public folder', () => {
   it('for an app that replaced the preset modules', async () => {
     const { output } = (await serverDir({ ...ssrPreset('netlify'), modules: [] })).options;
     expect(relative(root, output.publicDir)).toBe('dist');
-    expect(relative(root, output.serverDir)).toBe('.nitro/output/server');
+    expect(relative(root, output.serverDir)).toBe('node_modules/.nitro/output/server');
   });
 
   it('for an app that chose such an output', async () => {
     const output = { dir: 'dist', publicDir: 'dist' };
     const nitro = await serverDir({ ...ssrPreset(), output });
     expect(folders(nitro)).toEqual({
-      dir: '.nitro/output', server: '.nitro/output/server', public: 'dist',
+      dir: 'node_modules/.nitro/output', server: 'node_modules/.nitro/output/server', public: 'dist',
     });
   });
 
@@ -179,7 +183,7 @@ describe('the server bundle is never in the public folder', () => {
   it.each(['/shop/', '/a/b/'])('for an app without the preset modules, below %s', async (baseURL) => {
     const nitro = await serverDir({ ...ssrPreset('netlify'), modules: [], baseURL });
     expect(folders(nitro)).toEqual({
-      dir: '.nitro/output', server: '.nitro/output/server', public: join('dist', baseURL, '.'),
+      dir: 'node_modules/.nitro/output', server: 'node_modules/.nitro/output/server', public: join('dist', baseURL, '.'),
     });
   });
 
@@ -199,7 +203,7 @@ describe('the server bundle is never in the public folder', () => {
     const nitro = await load({ ...ssrPreset('netlify'), modules: [] });
     expect(folders(nitro).server).toBe('dist/server/server');
     await pagesPlugin(nitro);
-    expect(folders(nitro).server).toBe('.nitro/output/server');
+    expect(folders(nitro).server).toBe('node_modules/.nitro/output/server');
   });
 });
 
@@ -255,7 +259,7 @@ describe('moving the client build', () => {
       const nitro = await load({
         ...ssrPreset(),
         output: { dir: '../../../out', publicDir: '../../../dist' },
-        publicAssets: [{ dir: '../../../../dist/client', baseURL: '/_litro/' }],
+        publicAssets: [{ dir: '../../../dist/client', baseURL: '/_litro/' }],
       });
       await prepare(nitro);
       expect(existsSync(join(root, 'dist/client/mine.txt'))).toBe(true);
@@ -294,7 +298,7 @@ describe('dev', () => {
   ])('%s: a dev start keeps the last build', async (_name, preset) => {
     const nitro = await load(preset(), { dev: true });
     await prepare(nitro);
-    expect(relative(root, nitro.options.output.dir)).toBe('.nitro/dev');
+    expect(relative(root, nitro.options.output.dir)).toBe('node_modules/.nitro/dev');
     for (const file of ['dist/server/server/index.mjs', 'dist/static/index.html', 'dist/client/app.js']) {
       expect(existsSync(join(root, file)), file).toBe(true);
     }

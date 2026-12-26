@@ -12,7 +12,7 @@ API routes are standard Nitro/H3 event handlers placed in `server/api/`. No Lit 
 
 ```ts
 // server/api/hello.ts
-import { defineEventHandler } from 'h3';
+import { defineEventHandler } from 'nitro/h3';
 
 export default defineEventHandler((event) => {
   return { message: 'Hello from the API', timestamp: Date.now() };
@@ -35,7 +35,7 @@ server/api/
 ## Reading Request Data
 
 ```ts
-import { defineEventHandler, readBody, getQuery } from 'h3';
+import { defineEventHandler, readBody, getQuery } from 'nitro/h3';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
 ## Error Responses
 
 ```ts
-import { defineEventHandler, createError } from 'h3';
+import { defineEventHandler, createError } from 'nitro/h3';
 
 export default defineEventHandler((event) => {
   const id = event.context.params?.id;

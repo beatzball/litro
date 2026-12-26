@@ -18,7 +18,7 @@ Most frameworks lock you into a proprietary component model and a tightly couple
 
 - Components are standard web components — they work anywhere the browser does.
 - You choose your web component framework. Same routing, data layer, and deployment — different component model.
-- The server is Nitro — you get access to every Nitro deployment adapter (Node.js, Cloudflare Workers, Vercel Edge, and more) without any additional configuration.
+- The server is Nitro — you get access to every Nitro deployment adapter (Node.js, Cloudflare Workers, Vercel, and more) without any additional configuration.
 - SSR is spec-compliant — Declarative Shadow DOM streaming for Lit/FAST, light DOM for Elena. No VDOM required.
 
 ## Choose Your Framework

@@ -22,7 +22,7 @@
  *
  * Issue 295 added a third: the 404 page writes the request path into HTML, so
  * the path has to be escaped. That one is checked by RUNNING each handler, not
- * by reading its text. The handler's imports (h3, the page manifest, the page
+ * by reading its text. The handler's imports (nitro/h3, the page manifest, the page
  * handler) are replaced with stubs, so the test needs no Nitro build and works
  * on a recipe template that has no node_modules of its own.
  */
@@ -99,7 +99,7 @@ async function loadHandler(file: string): Promise<Handler> {
     throw new Error(`${file}: an import or export form the stub loader does not handle`);
   }
   const imports = {
-    h3: {
+    'nitro/h3': {
       defineEventHandler: (fn: Handler) => fn,
       getRequestURL: (event: FakeEvent) => event.url,
       setResponseStatus: (event: FakeEvent, status: number) => {

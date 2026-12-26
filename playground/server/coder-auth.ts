@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { getCookie, getRequestHeader, getRequestURL, getRouterParam, setCookie, type H3Event } from 'h3';
+import { getCookie, getRequestHeader, getRequestURL, getRouterParam, setCookie, type H3Event } from 'nitro/h3';
 import { AgentError } from '@beatzball/litro-agent';
 
 interface Credential { principal: string; secret: string }
@@ -43,7 +43,7 @@ function authenticate(event: H3Event): Credential {
   }
   {
     const origin = getRequestHeader(event, 'origin');
-    if (getRequestHeader(event, 'sec-fetch-site') === 'cross-site' || (origin && origin !== getRequestURL(event).origin)) {
+    if (getRequestHeader(event, 'sec-fetch-site') === 'cross-site' || (origin && origin !== getRequestURL(event, { xForwardedProto: true }).origin)) {
       throw new AgentError('Coder cookie access requires the same origin.', { status: 403 });
     }
     const cookie = getCookie(event, COOKIE) ?? '';
@@ -60,7 +60,7 @@ export function issueCoderSession(event: H3Event): { sessionId: string } {
   const expiry = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   setCookie(event, COOKIE, `${expiry}.${sign(`login:${expiry}`, credential)}`, {
     httpOnly: true, sameSite: 'strict', path: '/', maxAge: SESSION_SECONDS,
-    secure: getRequestURL(event).protocol === 'https:',
+    secure: getRequestURL(event, { xForwardedProto: true }).protocol === 'https:',
   });
   const nonce = randomBytes(12).toString('base64url');
   const body = `c_${expiry.toString(36)}_${nonce}`;

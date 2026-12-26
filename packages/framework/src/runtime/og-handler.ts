@@ -15,10 +15,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defineEventHandler, setResponseHeader, getRequestURL, getQuery } from 'h3';
-import type { EventHandler } from 'h3';
+import { defineEventHandler, setResponseHeader, getRequestURL, getQuery } from 'nitro/h3';
+import type { EventHandler } from 'nitro/h3';
 import { normalizePathname } from '@beatzball/litro-router/path';
 import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';
@@ -55,17 +53,18 @@ export interface OgHandlerConfig {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Lazy singleton for the loaded font buffer. */
-let _fontData: ArrayBuffer | undefined;
+/** Loaded once per font. The key `undefined` is the bundled font. */
+const fonts = new Map<string | undefined, Buffer>();
 
-function loadFont(customPath?: string): ArrayBuffer {
-  if (_fontData) return _fontData;
-
-  const fontPath = customPath
-    ?? resolve(dirname(fileURLToPath(import.meta.url)), '../../assets/MonaSans-Bold.woff');
-
-  _fontData = readFileSync(fontPath).buffer as ArrayBuffer;
-  return _fontData;
+async function loadFont(customPath?: string): Promise<Buffer> {
+  let font = fonts.get(customPath);
+  if (!font) {
+    font = customPath
+      ? readFileSync(customPath)
+      : Buffer.from((await import('./og-font.js')).MONA_SANS_BOLD, 'base64');
+    fonts.set(customPath, font);
+  }
+  return font;
 }
 
 /**
@@ -231,7 +230,7 @@ export function createOgHandler(config?: OgHandlerConfig): EventHandler {
       const satori = (await import('satori')).default;
       const { Resvg } = await import('@resvg/resvg-js');
 
-      const fontData = loadFont(config?.font);
+      const fontData = await loadFont(config?.font);
 
       // Satori expects a ReactNode but our template returns a plain object tree.
       // The cast is safe — Satori's internal renderer accepts any JSX-like object.

@@ -16,7 +16,7 @@ When switching adapters, you need to update:
 
 1. **`app.ts`** — different hydration/runtime imports
 2. **Page components** — different base class, template syntax, and registration
-3. **`nitro.config.ts`** — different externals and esbuild settings
+3. **`nitro.config.ts`** — different `noExternals` setting
 4. **`package.json`** — different framework dependencies
 
 What does **not** change:
@@ -83,24 +83,14 @@ HomePage.define({
 
 ### 4. Update `nitro.config.ts`
 
-Remove Lit-specific externals and esbuild settings:
+Remove the Lit-specific setting:
 
 ```ts
-// Remove these Lit-specific settings:
-externals: { inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'] },
-esbuild: {
-  options: {
-    tsconfigRaw: {
-      compilerOptions: {
-        experimentalDecorators: true,
-        useDefineForClassFields: false,
-      },
-    },
-  },
-},
+// Remove this line:
+noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
 ```
 
-FAST packages stay external by default (no `externals` config needed).
+FAST needs no setting of its own here.
 
 ## Lit to Elena
 
@@ -182,7 +172,7 @@ static styles = css`
 
 ### 5. Update `nitro.config.ts`
 
-Remove all Lit-specific settings (externals, esbuild decorator config). Elena has no special Nitro requirements.
+Remove the Lit-specific `noExternals` line. Elena has no special Nitro requirements.
 
 ## FAST to Elena
 

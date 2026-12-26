@@ -12,6 +12,7 @@
 
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { render } from '@lit-labs/ssr';
+import { legacyDecorators } from '../../config/decorators.js';
 import type { FrameworkAdapter } from '../types.js';
 import { batchRenderResult } from '../stream.js';
 
@@ -88,20 +89,6 @@ export const litAdapter: FrameworkAdapter = {
   },
 
   nitroConfig() {
-    return {
-      externals: {
-        inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
-      },
-      esbuild: {
-        options: {
-          tsconfigRaw: {
-            compilerOptions: {
-              experimentalDecorators: true,
-              useDefineForClassFields: false,
-            },
-          },
-        },
-      },
-    };
+    return { noExternals: ['@lit-labs/ssr', '@lit-labs/ssr-client'], ...legacyDecorators };
   },
 };

@@ -5,7 +5,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, toNodeListener } from 'h3';
+import { createApp, toNodeListener } from 'nitro/h3';
 import { html, LitElement } from 'lit';
 import type { FrameworkAdapter } from '../types.js';
 import { fastAdapter } from '../fast/index.js';

@@ -26,7 +26,7 @@ describe('fastAdapter', () => {
 
   it('returns empty nitro config (FAST packages kept external)', () => {
     const config = fastAdapter.nitroConfig();
-    expect(config.externals).toBeUndefined();
+    expect(config.noExternals).toBeUndefined();
   });
 });
 

@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, createRouter, toNodeListener } from 'h3';
+import { createApp, createRouter, toNodeListener } from 'nitro/h3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineAgent, defineTool, type SessionStore } from '@beatzball/litro-agent';
 import { scriptedProvider } from '@beatzball/litro-agent/providers/scripted';

@@ -3,7 +3,7 @@
  *
  * Converts an AsyncIterable<string> (the common output of all adapter
  * renderPage() implementations) into a Node.js Readable stream for use
- * with Nitro's sendStream().
+ * with a web Response.
  *
  * This replaces the direct dependency on @lit-labs/ssr's RenderResultReadable,
  * which was Lit-specific. The adapter now returns a standard AsyncIterable
@@ -120,4 +120,65 @@ export function iterableToReadable(iterable: AsyncIterable<string>): Readable {
       }
     },
   });
+}
+
+/**
+ * Joins `head`, the render and `foot` into one web stream, the response body
+ * of a page.
+ *
+ * The server reads the next part only when the client has taken the last one,
+ * and calls `cancel()` when the client leaves. That closes the renderer, so its
+ * `finally` blocks run.
+ */
+export function pageStream(
+  head: string,
+  render: AsyncIterable<string>,
+  foot: string,
+  onError: (error: unknown) => void,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let iterator: AsyncIterator<string> | undefined;
+  let sentHead = false;
+  let canceled = false;
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        if (!sentHead) {
+          sentHead = true;
+          controller.enqueue(encoder.encode(head));
+          return;
+        }
+        try {
+          if (!iterator) {
+            // A render mostly runs without a pause, so Node would send the head
+            // only when the render is over. Let it send the head first.
+            if (typeof setImmediate === 'function') await new Promise((r) => setImmediate(r));
+            if (canceled) return;
+            iterator = render[Symbol.asyncIterator]();
+          }
+          for (;;) {
+            const { value, done } = await iterator.next();
+            // The client left during the wait, and the stream is closed already.
+            if (canceled) return;
+            if (done) break;
+            // An empty chunk would not ask for the next one.
+            if (value) {
+              controller.enqueue(encoder.encode(value));
+              return;
+            }
+          }
+          controller.enqueue(encoder.encode(foot));
+        } catch (error) {
+          onError(error);
+          if (canceled) return;
+        }
+        controller.close();
+      },
+      async cancel() {
+        canceled = true;
+        await iterator?.return?.();
+      },
+    },
+    { highWaterMark: 0 },
+  );
 }

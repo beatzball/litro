@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset } from '../packages/framework/dist/config/presets.js';
 import pagesPlugin from '../packages/framework/dist/plugins/pages.js';
@@ -8,18 +8,18 @@ import actionsPlugin from '../packages/framework/dist/plugins/actions.js';
 // Tell the adapter resolver to use Elena instead of Lit.
 process.env.LITRO_ADAPTER = 'elena';
 
-export default defineNitroConfig({
+export default defineConfig({
   ...ssrPreset(),
 
-  srcDir: 'server',
+  serverDir: 'server',
 
   publicAssets: [
     {
-      dir: '../dist/client',
+      dir: 'dist/client',
       baseURL: '/_litro/',
     },
     {
-      dir: '../public',
+      dir: 'public',
       baseURL: '/',
       maxAge: 0,
     },
@@ -30,6 +30,7 @@ export default defineNitroConfig({
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
+      route: '/**',
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
@@ -40,7 +41,7 @@ export default defineNitroConfig({
       // route itself must be declared statically because the dev server
       // reads handler config before build:before fires.
       route: '/__litro/action/:id',
-      method: 'post',
+      method: 'POST',
       handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],
@@ -56,6 +57,8 @@ export default defineNitroConfig({
       await actionsPlugin(nitro);
     },
   },
+
+  builder: 'rolldown',
 
   compatibilityDate: '2026-04-09',
 
