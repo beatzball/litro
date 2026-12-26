@@ -42,7 +42,7 @@
 
 import { LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { serverRenderFailed } from './page-data.js';
+import { defaultTitle, serverRenderFailed } from './page-data.js';
 // LitroRouter accesses `window` at runtime. We only import the TYPE here
 // (erased at runtime); the value is loaded lazily via a dynamic import inside
 // firstUpdated() so the module is never evaluated in Node.js.
@@ -179,7 +179,10 @@ export class LitroOutlet extends LitElement {
     // a first load, and a page it cannot keep stays visible until the new one
     // is ready to replace it. Clearing here would blank the page for as long
     // as the page's module takes to load.
-    this.router = new LitroRouter(this, { keepServerPage: canHydrate && !serverRenderFailed(this) });
+    this.router = new LitroRouter(this, {
+      keepServerPage: canHydrate && !serverRenderFailed(this),
+      defaultTitle: defaultTitle(this),
+    });
     this.router.setRoutes(this._routes);
   }
 }

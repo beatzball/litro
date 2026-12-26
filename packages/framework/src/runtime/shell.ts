@@ -32,7 +32,7 @@ import {
   DEV_CONTENT_RELOAD_SCRIPT,
   scriptTag,
 } from './shell-scripts.js';
-import { DATA_FAILED_ATTRIBUTE } from './page-data.js';
+import { DATA_FAILED_ATTRIBUTE, DEFAULT_TITLE, HANDLER_TITLE_ATTRIBUTE } from './page-data.js';
 
 /**
  * A single skip link rendered at the top of the document body, inside the
@@ -62,6 +62,11 @@ export const DEFAULT_SKIP_LINKS: SkipLink[] = [
 export interface ShellOptions {
   /** Document <title> text. Defaults to 'Litro'. */
   title?: string;
+  /**
+   * Title that the app's page handler gives a page without one. The client
+   * router uses it for such a page. Only needed when it is not 'Litro'.
+   */
+  handlerTitle?: string;
   /** Raw HTML to inject into <head> (e.g. <meta> tags from routeMeta). */
   head?: string;
   /** Additional attributes to place on the <body> element. */
@@ -185,7 +190,13 @@ export function buildShell(
   _ssrContent: string,
   options?: ShellOptions,
 ): { head: string; foot: string } {
-  const title = options?.title ?? 'Litro';
+  const title = options?.title ?? DEFAULT_TITLE;
+  // The title is raw HTML, and the router decodes its character references. The
+  // `&` is escaped here so that reading the attribute does not decode them first.
+  const handlerTitleAttr =
+    options?.handlerTitle === undefined
+      ? ''
+      : ` ${HANDLER_TITLE_ATTRIBUTE}="${options.handlerTitle.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
   const extraHead = options?.head ?? '';
   const bodyAttrs = options?.bodyAttrs ? ` ${options.bodyAttrs}` : '';
   // Page data can hold any text, and three sequences change where a script
@@ -269,7 +280,7 @@ export function buildShell(
   ${scriptTag(SKIP_LINK_SCRIPT, { filesUrl, defer: true })}
 </head>
 <body${bodyAttrs}>${skipLinksHtml}
-<litro-outlet id="_litro_main" tabindex="-1"${options?.serverDataFailed ? ` ${DATA_FAILED_ATTRIBUTE}` : ''}>
+<litro-outlet id="_litro_main" tabindex="-1"${options?.serverDataFailed ? ` ${DATA_FAILED_ATTRIBUTE}` : ''}${handlerTitleAttr}>
 `;
 
   // Per-page synchronous body script. Emitted BEFORE the app-bundle script so

@@ -255,6 +255,22 @@ describe('createPageHandler — seoTitle from pageData', () => {
 
     expect(lastBuildShellOpts()?.title).toBeUndefined();
   });
+
+  // The client router reads the page's own title too, so a reload and a
+  // navigation have to agree when the app's handler passes no routeMeta.
+  it("uses the page's own routeMeta.title when the handler passes none", async () => {
+    await callHandler(createPageHandler({ route: makeRoute(), pageModule: { routeMeta: { title: 'About' } } }));
+
+    expect(lastBuildShellOpts()?.title).toBe('About');
+    expect(lastBuildShellOpts()?.handlerTitle).toBeUndefined();
+  });
+
+  it('tells the router about a title that comes from the handler', async () => {
+    await callHandler(createPageHandler({ route: makeRoute(), routeMeta: { title: 'My App' }, pageModule: {} }));
+
+    expect(lastBuildShellOpts()?.title).toBe('My App');
+    expect(lastBuildShellOpts()?.handlerTitle).toBe('My App');
+  });
 });
 
 // ---------------------------------------------------------------------------

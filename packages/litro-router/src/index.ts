@@ -111,6 +111,13 @@ export interface Route {
   component?: string;
   /** Optional async callback run before the component is mounted (e.g. dynamic import). */
   action?: () => Promise<void> | void;
+  /**
+   * Document title for this route, as it would stand in the HTML: character
+   * references such as `&amp;` are decoded. Set on every navigation but the
+   * first load. A `seoTitle` string in the page element's `serverData` wins,
+   * and so does a title that the page sets itself.
+   */
+  title?: string;
 }
 
 /**
@@ -186,6 +193,7 @@ interface InternalRoute {
   pattern: URLPattern;
   component: string;
   action: () => Promise<void> | void;
+  title?: string;
 }
 
 /** A page element, with the optional hooks the router calls. */
@@ -193,6 +201,7 @@ type PageElement = HTMLElement & {
   onBeforeEnter?: (loc: LitroLocation) => Promise<void> | void;
   updateComplete?: Promise<boolean>;
   requestUpdate?: () => void;
+  serverData?: unknown;
 };
 
 export interface LitroRouterOptions {
@@ -213,11 +222,27 @@ export interface LitroRouterOptions {
    * like a navigation: a new element is rendered and swapped in.
    */
   keepServerPage?: boolean;
+  /**
+   * Document title for a route that has none. Without it, the title of the
+   * page before stays.
+   */
+  defaultTitle?: string;
+}
+
+/** The text a browser shows for `<title>${html}</title>`. */
+function titleText(html: string): string {
+  if (!html.includes('&')) return html;
+  // Inside a title element the parser knows text and character references
+  // only, so no markup in the string can become an element.
+  const el = document.createElement('title');
+  el.innerHTML = html;
+  return el.textContent ?? '';
 }
 
 export class LitroRouter {
   private routes: InternalRoute[] = [];
   private outlet: HTMLElement;
+  private _defaultTitle: string | undefined;
   /**
    * The element the server rendered into the outlet, until the first page is
    * settled. Read before any page module is loaded: afterwards an element
@@ -258,6 +283,7 @@ export class LitroRouter {
 
   constructor(outlet: HTMLElement, options: LitroRouterOptions = {}) {
     this.outlet = outlet;
+    this._defaultTitle = options.defaultTitle;
     const first = outlet.firstElementChild as PageElement | null;
     if (options.keepServerPage && first && (first.shadowRoot || first.childNodes.length > 0)) {
       this._serverPage = first;
@@ -271,6 +297,7 @@ export class LitroRouter {
         pattern: new URLPattern({ pathname: h3ToURLPattern(r.path) }),
         component: r.component,
         action: r.action ?? (() => {}),
+        title: r.title,
       }));
 
     // Make the outlet programmatically focusable for post-navigation focus management.
@@ -365,6 +392,7 @@ export class LitroRouter {
    * `finally` clause.
    */
   private async _render(token: number, pathname: string, kind: NavigationKind): Promise<void> {
+    const titleBefore = document.title;
     for (const route of this.routes) {
       const match = route.pattern.exec({ pathname });
       if (!match) continue;
@@ -400,6 +428,10 @@ export class LitroRouter {
 
       // Check again after the onBeforeEnter async hook.
       if (token !== this._resolveToken) return;
+
+      // Before the element is connected, so a page that sets its own title
+      // while it renders wins. One that did so in its hook wins as well.
+      if (kind !== 'load' && document.title === titleBefore) this._setTitle(el, route);
 
       // Pre-render the new element before it's visible.
       //
@@ -474,6 +506,16 @@ export class LitroRouter {
       }
       return;
     }
+  }
+
+  /**
+   * Gives the document the title that a full load of the page would give it.
+   * The first load needs none of this: the server's HTML has the title.
+   */
+  private _setTitle(page: PageElement, route: InternalRoute): void {
+    const { seoTitle } = (page.serverData ?? {}) as { seoTitle?: unknown };
+    const title = typeof seoTitle === 'string' ? seoTitle : (route.title ?? this._defaultTitle);
+    if (title !== undefined) document.title = titleText(title);
   }
 
   /**

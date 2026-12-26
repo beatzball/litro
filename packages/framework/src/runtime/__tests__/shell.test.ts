@@ -439,3 +439,14 @@ describe('buildShell — skip links', () => {
     expect(head).toMatch(/<a class="skip-link" href="#_litro_main">/);
   });
 });
+
+describe('buildShell — the title of the app\'s page handler', () => {
+  it('is on the outlet when there is one, escaped once', () => {
+    const { head } = buildDefault('page-home', { handlerTitle: 'My "Q &amp; A" App' });
+    expect(head).toContain(' data-litro-title="My &quot;Q &amp;amp; A&quot; App">');
+  });
+
+  it('is not there by default', () => {
+    expect(buildDefault().head).not.toContain('data-litro-title');
+  });
+});

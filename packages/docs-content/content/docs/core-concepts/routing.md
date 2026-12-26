@@ -78,3 +78,7 @@ export const routeMeta = {
   head: '<meta name="description" content="About page" />',
 };
 ```
+
+A client-side navigation sets the same title. `routeMeta` is not in the browser bundle, so Litro reads the title from the source of the page and writes it into `routes.generated.ts`. Write it as text: a string, a template, or constants from the same file. The server build prints a warning when it cannot read the title, for example when it comes from another module.
+
+For a title that depends on the data, return [`seoTitle`](/docs/core-concepts/data-fetching#reserved-fields) from the page data. It wins over `routeMeta.title`. If a page has its own `fetchData()`, return `seoTitle` from there too. A page without a title gets the title `Litro`, or the one that `server/routes/[...].ts` passes to `createPageHandler()`. A title that the page sets with `document.title` while it loads stays.
