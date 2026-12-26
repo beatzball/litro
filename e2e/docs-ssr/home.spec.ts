@@ -428,7 +428,7 @@ test('the words in a status cell are separated', async ({ page }) => {
     );
   });
 
-  expect(cells.some((c) => /^node 20\.19\+$/.test(c))).toBe(true);
+  expect(cells.some((c) => /^node 22\.22\+$/.test(c))).toBe(true);
   expect(cells.some((c) => /^adapters lit /.test(c))).toBe(true);
 });
 
