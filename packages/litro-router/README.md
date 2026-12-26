@@ -98,9 +98,13 @@ A page class decides for itself with `static keepServerPage`. `false` always rep
 
 The router sets `data-litro-settled` on the outlet when the first page is live.
 
+`options.defaultTitle` is the document title for a route that has none. Without it, the title of the page before stays.
+
 ### `router.setRoutes(routes: Route[])`
 
 Configures the route table. Also attaches a `popstate` listener and triggers an initial resolution for the current URL. Call this once after the outlet is in the DOM.
+
+On every navigation but the first load, the router sets `document.title` to the first of these that is there: a `seoTitle` string in the page element's `serverData`, the `title` of the route, `options.defaultTitle`. A title that the page sets itself while it loads stays.
 
 Routes without a `component` are skipped during resolution (useful for redirect-only routes using `action`).
 
@@ -125,6 +129,8 @@ interface Route {
   component?: string;
   /** Optional async callback run before the component is mounted. */
   action?: () => Promise<void> | void;
+  /** Document title, as it would stand in the HTML. */
+  title?: string;
 }
 ```
 

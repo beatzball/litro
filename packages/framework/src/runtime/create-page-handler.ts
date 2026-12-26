@@ -163,6 +163,14 @@ export function shellScriptOptions(
 export function createPageHandler(options: PageHandlerOptions): EventHandler {
   const { route, routeMeta, pageModule, skipLinks } = options;
 
+  // The page's own title counts even when the app's catch-all handler does not
+  // pass `routeMeta` on, because the client router uses it too. Without this, a
+  // reload would change the title. `handlerTitle` tells the router about a
+  // title that comes from the handler and not from the page.
+  const pageTitle = (pageModule?.routeMeta as { title?: string } | undefined)?.title;
+  const staticTitle = routeMeta?.title ?? pageTitle;
+  const handlerTitle = staticTitle === pageTitle ? undefined : staticTitle;
+
   // Resolve adapter lazily — allows handler creation before adapter is loaded.
   let adapterPromise: Promise<FrameworkAdapter> | undefined;
   function getAdapter(): Promise<FrameworkAdapter> {
@@ -312,7 +320,8 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       // <script type="application/json" id="__litro_data__">.
       const staticHead = typeof routeMeta?.head === 'string' ? routeMeta.head : '';
       const shell = buildShell(route.componentTag, '', {
-        title: dynamicTitle ?? routeMeta?.title,
+        title: dynamicTitle ?? staticTitle,
+        handlerTitle,
         head: staticHead + dynamicHead + adapterHeadScripts || undefined,
         serverDataJson,
         serverDataFailed,
@@ -387,7 +396,8 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       // be hit with Accept: application/json on retries.
       setResponseHeader(event, 'vary', 'Accept');
       const fallbackShell = buildShell(route.componentTag, '', {
-        title: routeMeta?.title,
+        title: staticTitle,
+        handlerTitle,
         head: typeof routeMeta?.head === 'string' ? routeMeta.head : undefined,
         serverDataFailed: true,
         appScriptUrl,

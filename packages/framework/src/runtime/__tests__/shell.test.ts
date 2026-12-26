@@ -440,6 +440,17 @@ describe('buildShell — skip links', () => {
   });
 });
 
+describe('buildShell — the title of the app\'s page handler', () => {
+  it('is on the outlet when there is one, escaped once', () => {
+    const { head } = buildDefault('page-home', { handlerTitle: 'My "Q &amp; A" App' });
+    expect(head).toContain(' data-litro-title="My &quot;Q &amp;amp; A&quot; App">');
+  });
+
+  it('is not there by default', () => {
+    expect(buildDefault().head).not.toContain('data-litro-title');
+  });
+});
+
 describe('buildShell — the dev refresh script', () => {
   it('is there only when asked for', () => {
     expect(buildDefault('page-home', { devRefresh: true }).head).toContain('/@vite/client');
