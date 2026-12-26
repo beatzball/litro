@@ -103,6 +103,27 @@ describe('pagesPlugin — dev:reload survives a scan that throws', () => {
   });
 });
 
+describe('pagesPlugin — the old dev worker does not hold up the new one', () => {
+  async function drainFor(options: Record<string, unknown>) {
+    const { nitro } = fakeNitro(await makeApp(['index.ts']));
+    Object.assign(nitro.options, options);
+    await pagesPlugin(nitro);
+    return nitro.options.devServer?.drain;
+  }
+
+  it('drains the old worker under litro dev, with a time limit', async () => {
+    expect(await drainFor({ dev: true, devServer: {} })).toEqual({ timeout: 5_000 });
+  });
+
+  it('keeps the value that the app chose', async () => {
+    expect(await drainFor({ dev: true, devServer: { drain: false } })).toBe(false);
+  });
+
+  it('sets nothing for a build', async () => {
+    expect(await drainFor({ dev: false, devServer: {} })).toBeUndefined();
+  });
+});
+
 describe('pagesPlugin — modules that must run before the pages', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
 

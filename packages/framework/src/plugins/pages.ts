@@ -347,6 +347,15 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
   // Never write the server bundle into the public folder — see output-dirs.ts.
   keepServerPrivate(nitro);
 
+  // After an edit Nitro starts a new dev worker. By default it first closes the
+  // old one, and that waits about 2.5 seconds for the WebSocket that every open
+  // page holds (DEV_REFRESH_SCRIPT). With `drain`, new requests go to the new
+  // worker at once. The page then reloads, which closes the socket. The time
+  // limit is for a tab that does not reload.
+  if (nitro.options.dev && nitro.options.devServer.drain === undefined) {
+    nitro.options.devServer.drain = { timeout: 5_000 };
+  }
+
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts
   // ---------------------------------------------------------------------------

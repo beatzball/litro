@@ -189,3 +189,17 @@ explicit `prerender.routes` list also replaces Nitro's default start at `/`, so
 
 **Check:** `packages/framework/src/plugins/__tests__/ssg-prerender.test.ts` runs
 a real prerender and looks for the files.
+
+### NITRO-013 — The old dev worker drains, so an edit does not stop the server
+
+`pagesPlugin` sets `devServer.drain` under `litro dev`, unless the app chose a
+value. Do not remove it.
+
+**Why:** without it, Nitro v3 closes the old worker before it starts the new
+one. Every open page holds a WebSocket to Vite's dev client, and the close waits
+about 2.5 seconds for it. All requests wait too, so each edit took 2.8 seconds
+to show. With `drain` it takes about 0.3 seconds.
+
+**Check:** `packages/framework/src/plugins/__tests__/pages-dev-reload.test.ts`
+covers the setting. For the time itself, open a page under `litro dev`, edit its
+file, and watch the page.
