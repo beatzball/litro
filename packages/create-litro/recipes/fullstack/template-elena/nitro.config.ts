@@ -3,6 +3,7 @@ import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssrPreset, ssgPreset } from '@beatzball/litro/config';
 import pagesPlugin from '@beatzball/litro/plugins';
+import actionsPlugin from '@beatzball/litro/plugins/actions';
 import ssgPlugin from '@beatzball/litro/plugins/ssg';
 
 // LITRO_MODE controls the deployment target at build time:
@@ -23,14 +24,17 @@ export default defineConfig({
     { dir: 'public',      baseURL: '/',        maxAge: 0 },
   ],
 
-  // Elena does not use legacy decorators — no special esbuild config needed.
-
   ignore: ['**/middleware/vite-dev.ts'],
   handlers: [
     {
       middleware: true,
       handler: resolve('./server/middleware/vite-dev.ts'),
       env: 'dev',
+    },
+    {
+      route: '/__litro/action/:id',
+      method: 'post',
+      handler: resolve('./server/stubs/action-handler.ts'),
     },
   ],
 
@@ -40,6 +44,7 @@ export default defineConfig({
       // are imported by the page scanner (jiti evaluates them at build time).
       await import('@beatzball/litro/adapter/elena/ssr-shim');
       await pagesPlugin(nitro);
+      await actionsPlugin(nitro);
       await ssgPlugin(nitro);
     },
   },
@@ -49,6 +54,9 @@ export default defineConfig({
   compatibilityDate: '2025-01-01',
 
   routeRules: {
+    '/__litro/action/**': {
+      headers: { 'cache-control': 'no-store' },
+    },
     // Only the hashed chunks are immutable. app.js keeps one name in every
     // build, so a browser must ask again each time; the page loads it as
     // app.js?v=<content hash>, which changes with each deploy.

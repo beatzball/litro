@@ -29,9 +29,12 @@
  *   node scripts/verify-scaffolded-apps.mjs --keep     # keep the temp dir
  *   node scripts/verify-scaffolded-apps.mjs --only starlight:lit
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -408,6 +411,34 @@ function firstMarker(order, re) {
 const onlyIdx = args.indexOf('--only');
 const only = onlyIdx !== -1 ? args[onlyIdx + 1] : null;
 
+/** Starts a built server on a free port and asks for `/`. Returns what went wrong. */
+async function openHomePage(entry, cwd) {
+  const probe = createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address();
+  probe.close();
+
+  let log = '';
+  const child = spawn(process.execPath, [entry], {
+    cwd,
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production' },
+  });
+  child.stdout.on('data', (chunk) => (log += chunk));
+  child.stderr.on('data', (chunk) => (log += chunk));
+  try {
+    for (let i = 0; i < 100 && child.exitCode === null; i++) {
+      await delay(100);
+      const page = await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined);
+      if (!page) continue;
+      const html = await page.text();
+      return page.status === 200 && html.includes('</html>') ? undefined : `GET / answered ${page.status}\n${log}`;
+    }
+    return `The server did not answer.\n${log}`;
+  } finally {
+    child.kill();
+  }
+}
+
 function run(cmd, cmdArgs, cwd, label) {
   try {
     execFileSync(cmd, cmdArgs, { cwd, stdio: 'pipe', encoding: 'utf-8' });
@@ -550,7 +581,7 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
   // The fetcher and what only it uses run on the server. In the browser build
   // they would be public. See BUILD-012.
   const planted = [FETCHER_MARKER, HELPER_MARKER];
-  const serverOutput = ['dist/server', '.nitro'].map((d) => join(dir, d)).filter((d) => existsSync(d));
+  const serverOutput = ['dist/server', 'node_modules/.nitro'].map((d) => join(dir, d)).filter((d) => existsSync(d));
   const unplanted = planted.filter((m) => !serverOutput.some((d) => grepDir(d, m)));
   const leaked = [...planted, EXPORT_MARKER].filter((m) => grepDir(join(dir, 'dist/client'), m));
   if (unplanted.length > 0 || leaked.length > 0) {
@@ -883,6 +914,17 @@ for (const { recipe, adapter, id: variantId, flags = [], fixture } of VARIANTS) 
         });
         continue;
       }
+    }
+  }
+
+  // A server can build and still stop while it loads, for example on an import
+  // that nothing provides. fullstack:elena did that in every release up to 0.19.
+  const server = join(dir, 'dist/server/server/index.mjs');
+  if (existsSync(server)) {
+    const failure = await openHomePage(server, dir);
+    if (failure) {
+      results.push({ id, status: 'SERVER-DOES-NOT-START', detail: failure });
+      continue;
     }
   }
 
