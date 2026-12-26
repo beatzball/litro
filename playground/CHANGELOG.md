@@ -1,5 +1,14 @@
 # playground
 
+## 0.0.50
+
+### Patch Changes
+
+- Updated dependencies [df3e907]
+- Updated dependencies [df3e907]
+  - @beatzball/litro-agent@0.9.0
+  - @beatzball/litro@0.20.0
+
 ## 0.0.49
 
 ### Patch Changes
