@@ -27,7 +27,7 @@ The bundler is Rolldown, the same one that Vite uses.
 
 ### Positive
 
-- Small pages are served faster, builds take about a third of the time, and an install has less than half the packages.
+- Very small pages are served faster, pages with much to render are about the same, builds take about a third of the time, and an install has less than half the packages.
 - Server Actions work on Cloudflare, because Nitro uses the real `node:crypto` there.
 - Pages stream as a web `ReadableStream`, so one page handler serves every runtime.
 

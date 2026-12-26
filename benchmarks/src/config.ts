@@ -66,7 +66,7 @@ const TANSTACK_VERSION_PKGS = ['@tanstack/react-start', '@tanstack/react-router'
  * timed build, so each run is a cold build rather than an incremental rebuild.
  * Nuxt 4 writes its build cache under `node_modules/.cache/nuxt`, not `.nuxt`.
  */
-const LITRO_CACHE_DIRS = ['.nitro', '.litro', 'node_modules/.vite'] as const;
+const LITRO_CACHE_DIRS = ['node_modules/.nitro', '.litro', 'node_modules/.vite'] as const;
 const NUXT_CACHE_DIRS = ['.nuxt', '.output', 'node_modules/.cache'] as const;
 const NEXT_CACHE_DIRS = ['.next'] as const;
 const TANSTACK_CACHE_DIRS = ['dist', '.tanstack', 'node_modules/.vite'] as const;

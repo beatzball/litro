@@ -6,7 +6,7 @@ Litro runs on Nitro v3 and h3 v2. **Every app has to change its `package.json`, 
 
 - Node.js 22.22.0 is the new minimum.
 - `ssrPreset('vercel-edge')` is gone, because Nitro removed that target. Use `ssrPreset('vercel')`.
-- Small pages are served about a third faster, a build takes about a third of the time, and an install has less than half the packages.
+- The server itself is faster. A small page without data gets about a third more requests per second; a page that renders a lot or waits for an API is about the same. A build takes about a third of the time, and an install has less than half the packages.
 - Server Actions work on Cloudflare Workers and Pages. Before, the server stopped while it loaded.
 - OG images work in a server build. Before, every image was blank.
 - FAST and Elena load their DOM shim before all other server code, also when the bundler moves imports.
