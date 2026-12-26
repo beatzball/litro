@@ -42,11 +42,16 @@
 
 import { LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { fixEmptyTextHydration } from './hydrate-empty-text.js';
 import { defaultTitle, serverRenderFailed } from './page-data.js';
 // LitroRouter accesses `window` at runtime. We only import the TYPE here
 // (erased at runtime); the value is loaded lazily via a dynamic import inside
 // firstUpdated() so the module is never evaluated in Node.js.
 import type { LitroRouter, Route } from '@beatzball/litro-router';
+
+// Every Lit app loads this module with its first pages, before any element
+// has hydrated: Lit updates an element in a microtask.
+fixEmptyTextHydration(LitElement);
 
 /**
  * Warn, loudly and by name, when Lit's hydration support never installed.
