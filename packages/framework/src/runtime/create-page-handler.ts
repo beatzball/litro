@@ -326,6 +326,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
         serverDataJson,
         serverDataFailed,
         appScriptUrl,
+        devRefresh: liveEntry,
         preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         contentDevPolling: isDev && process.env.LITRO_HAS_CONTENT === 'true',
         skipLinks,
@@ -400,6 +401,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
         head: typeof routeMeta?.head === 'string' ? routeMeta.head : undefined,
         serverDataFailed: true,
         appScriptUrl,
+        devRefresh: liveEntry,
         preloadUrls: isDev ? [] : pagePreloadUrls(route.componentTag, appScriptUrl),
         skipLinks,
         // An Elena page has no declarative shadow roots, so it skips the

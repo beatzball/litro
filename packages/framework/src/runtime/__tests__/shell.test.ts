@@ -450,3 +450,11 @@ describe('buildShell — the title of the app\'s page handler', () => {
     expect(buildDefault().head).not.toContain('data-litro-title');
   });
 });
+
+describe('buildShell — the dev refresh script', () => {
+  it('is there only when asked for', () => {
+    expect(buildDefault('page-home', { devRefresh: true }).head).toContain('/@vite/client');
+    const { head, foot } = buildDefault();
+    expect(head + foot).not.toContain('@vite');
+  });
+});
