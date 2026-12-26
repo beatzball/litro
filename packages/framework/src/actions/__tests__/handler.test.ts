@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, createRouter, toNodeListener } from 'h3';
+import { createApp, createRouter, toNodeListener } from 'nitro/h3';
 import { createActionHandler, type ActionModuleEntry } from '../handler.js';
 import { defineAction } from '../define.js';
 import { hashActionId } from '../hash.js';
@@ -151,7 +151,7 @@ describe('createActionHandler', () => {
   });
 
   it('returns 403 when Origin is present but Host is missing', async () => {
-    const { defineEventHandler } = await import('h3');
+    const { defineEventHandler } = await import('nitro/h3');
     const app = createApp();
     // Strip the Host header before the action handler runs, simulating a
     // client that sends Origin without Host.

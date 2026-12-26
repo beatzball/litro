@@ -32,7 +32,7 @@
  *     so this file must exist on a fresh checkout; the scanner keeps it fresh
  *     via the content-compared writeStub() below.
  */
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import fastGlob from 'fast-glob';
 import { resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';

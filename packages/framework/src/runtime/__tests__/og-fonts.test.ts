@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
 import { createOgHandler, needsSystemFonts } from '../og-handler.js';
 import type { OgHandlerConfig } from '../og-handler.js';
 
@@ -17,8 +17,8 @@ vi.mock('@resvg/resvg-js', async (importOriginal) => {
     },
   };
 });
-vi.mock('h3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('h3')>()),
+vi.mock('nitro/h3', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('nitro/h3')>()),
   setResponseHeader: vi.fn(),
   getRequestURL: () => new URL('http://localhost/__og/blog/post.png'),
   getQuery: () => ({

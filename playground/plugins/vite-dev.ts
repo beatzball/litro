@@ -17,7 +17,7 @@
  *               └── Nitro file router (API routes, catch-all HTML handler)
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 
 export default async function viteDevPlugin(nitro: Nitro): Promise<void> {
   // Only inject the Vite middleware in dev mode.

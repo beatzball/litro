@@ -16,7 +16,7 @@
  * — the adapter does NOT define a component authoring API.
  */
 
-import type { NitroConfig } from 'nitropack';
+import type { NitroConfig } from 'nitro/types';
 import type { Plugin as VitePlugin } from 'vite';
 
 /** Supported adapter names. */

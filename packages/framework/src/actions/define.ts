@@ -10,7 +10,8 @@
  * attached under ACTION_CONFIG so the HTTP handler (handler.ts) can detect
  * defineAction exports and route input through runAction with its own event.
  */
-import type { H3Event } from 'h3';
+import type { H3Event } from 'nitro/h3';
+import { currentEvent } from '../runtime/current-event.js';
 import { LitroActionError } from './error.js';
 import type { StandardSchemaV1 } from './standard-schema.js';
 
@@ -62,21 +63,6 @@ export async function runAction<In, Out>(
     input = result.value;
   }
   return config.handler(input, ctx);
-}
-
-/** Best-effort event lookup for in-process calls. Requires Nitro's
- *  experimental.asyncContext (enabled by Litro's config presets). Dynamic
- *  import + try/catch so this module also loads outside a Nitro runtime
- *  (vitest, plain node scripts). */
-async function currentEvent(): Promise<H3Event | undefined> {
-  try {
-    const mod = (await import('nitropack/runtime')) as {
-      useEvent?: () => H3Event | undefined;
-    };
-    return mod.useEvent?.() ?? undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 export function defineAction<In, Out>(config: ActionConfig<In, Out>): ActionFunction<In, Out> {

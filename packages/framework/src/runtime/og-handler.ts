@@ -17,8 +17,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineEventHandler, setResponseHeader, getRequestURL, getQuery } from 'h3';
-import type { EventHandler } from 'h3';
+import { defineEventHandler, setResponseHeader, getRequestURL, getQuery } from 'nitro/h3';
+import type { EventHandler } from 'nitro/h3';
 import { normalizePathname } from '@beatzball/litro-router/path';
 import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';

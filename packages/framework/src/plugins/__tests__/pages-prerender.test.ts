@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import pagesPlugin from '../pages.js';
 import { staticSiteModule } from '../ssg.js';
 

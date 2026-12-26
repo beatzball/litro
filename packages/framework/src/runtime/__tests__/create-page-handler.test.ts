@@ -54,7 +54,7 @@ const { mockRequestHeaders } = vi.hoisted(() => ({
   mockRequestHeaders: { current: {} as Record<string, string> },
 }));
 
-vi.mock('h3', () => ({
+vi.mock('nitro/h3', () => ({
   defineEventHandler: (fn: Function) => fn,
   setResponseHeader: vi.fn(),
   sendStream: vi.fn().mockResolvedValue(undefined),
@@ -68,7 +68,7 @@ vi.mock('h3', () => ({
 
 import { buildShell } from '../shell.js';
 import { createPageHandler } from '../create-page-handler.js';
-import { setResponseHeader, getRequestHeader } from 'h3';
+import { setResponseHeader, getRequestHeader } from 'nitro/h3';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -505,7 +505,7 @@ describe('createPageHandler — Accept: application/json content negotiation', (
 
   it('does NOT call buildShell or sendStream on JSON requests', async () => {
     mockRequestHeaders.current = { accept: 'application/json' };
-    const { sendStream } = await import('h3');
+    const { sendStream } = await import('nitro/h3');
     vi.mocked(sendStream).mockClear();
 
     const handler = createPageHandler({

@@ -21,7 +21,7 @@
  * `build:before` — it's a no-op but stores config on `nitro.options`.
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 
 export interface OgPluginConfig {
   /** Site name displayed on OG cards. Default: 'Litro' */
@@ -71,7 +71,7 @@ export function ogPrerenderHook(): (routes: Set<string>) => void {
  * registered at the config level.
  */
 export default async function ogPlugin(nitro: Nitro, config?: OgPluginConfig): Promise<void> {
-  (nitro.options as Record<string, unknown>).__litroOgConfig = {
+  (nitro.options as unknown as Record<string, unknown>).__litroOgConfig = {
     siteName: config?.siteName ?? 'Litro',
     accentColor: config?.accentColor ?? '#ea580c',
     logoSvg: config?.logoSvg,

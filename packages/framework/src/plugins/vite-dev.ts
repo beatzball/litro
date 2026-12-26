@@ -17,7 +17,7 @@
  *               └── Nitro file router (API routes, catch-all HTML handler)
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 
 /**
  * Injects Vite's dev middleware into Nitro's main H3 app.
@@ -55,9 +55,9 @@ export default async function viteDevPlugin(nitro: Nitro): Promise<void> {
   // Register on nitro:init, which fires at the end of createNitro() —
   // before createDevServer() constructs the main H3 app. This guarantees
   // that the Vite devHandler is present when createApp() iterates devHandlers.
-  nitro.hooks.hook('nitro:init', async () => {
+  (nitro.hooks as unknown as { hook(name: string, fn: () => void): void }).hook('nitro:init', async () => {
     // Dynamic imports so these modules are never required in production bundles.
-    const { fromNodeMiddleware } = await import('h3');
+    const { fromNodeMiddleware } = await import('nitro/h3');
     const { createServer: createViteServer } = await import('vite');
 
     const viteServer = await createViteServer({
@@ -78,7 +78,7 @@ export default async function viteDevPlugin(nitro: Nitro): Promise<void> {
     // fromNodeMiddleware adapts the Node.js/connect-style (req, res, next)
     // signature of viteServer.middlewares into an H3 EventHandler that Nitro
     // can invoke in its request pipeline.
-    const viteHandler = fromNodeMiddleware(viteServer.middlewares);
+    const viteHandler = fromNodeMiddleware(viteServer.middlewares as unknown as Parameters<typeof fromNodeMiddleware>[0]);
 
     // Push the Vite handler as a devHandler at the root route ('/**').
     // Vite will process requests it recognizes (JS/TS modules, HMR WebSocket,

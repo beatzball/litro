@@ -1,5 +1,5 @@
-import { defineNitroConfig } from 'nitropack/config';
-import type { Nitro } from 'nitropack';
+import { defineConfig } from 'nitro';
+import type { Nitro } from 'nitro/types';
 import { resolve } from 'node:path';
 import { ssgPreset, ssrPreset } from '../packages/framework/dist/config/presets.js';
 import pagesPlugin from '../packages/framework/dist/plugins/pages.js';
@@ -15,53 +15,29 @@ import actionsPlugin from '../packages/framework/dist/plugins/actions.js';
 //   LITRO_MODE=server  nitro build   (or just: nitro build)
 const mode = process.env.LITRO_MODE ?? 'server'; // 'static' | 'server'
 
-export default defineNitroConfig({
+export default defineConfig({
   // ─── Deployment Preset ─────────────────────────────────────────────────────
   ...(mode === 'static' ? ssgPreset() : ssrPreset()),
 
   // ─── Source Directory ──────────────────────────────────────────────────────
   // Nitro auto-discovers: server/routes/, server/api/, server/middleware/,
   // and server/plugins/ (runtime plugins, auto-loaded at startup).
-  srcDir: 'server',
+  serverDir: 'server',
 
   // ─── Public Assets ─────────────────────────────────────────────────────────
   // IMPORTANT: publicAssets, NOT publicDir — publicDir is ignored by edge adapters.
   publicAssets: [
     {
-      // Nitro resolves publicAssets.dir relative to srcDir (not rootDir).
-      // Since srcDir='server', use '../dist/client' to reach <rootDir>/dist/client.
-      dir: '../dist/client',
+      // Relative to the app folder.
+      dir: 'dist/client',
       baseURL: '/_litro/',
     },
     {
-      // Similarly, '../public' resolves to <rootDir>/public.
-      dir: '../public',
+      dir: 'public',
       baseURL: '/',
       maxAge: 0,
     },
   ],
-
-  // ─── Externals Inlining ────────────────────────────────────────────────────
-  // Must be bundled for edge runtimes (Cloudflare Workers, Vercel Edge).
-  externals: {
-    inline: ['@lit-labs/ssr', '@lit-labs/ssr-client'],
-  },
-
-  // ─── esbuild / TypeScript ─────────────────────────────────────────────────
-  // Lit page components use TypeScript's legacy experimental decorators
-  // (@customElement, @state, @property) and useDefineForClassFields: false.
-  // These must be forwarded to Nitro's esbuild transformer so that page files
-  // bundled via the #litro/page-manifest virtual module compile correctly.
-  esbuild: {
-    options: {
-      tsconfigRaw: {
-        compilerOptions: {
-          experimentalDecorators: true,
-          useDefineForClassFields: false,
-        },
-      },
-    },
-  },
 
   // ─── Vite Dev Middleware ───────────────────────────────────────────────────
   // server/middleware/vite-dev.ts contains a dynamic import('vite') that must
@@ -97,7 +73,7 @@ export default defineNitroConfig({
   ],
 
   // ─── Build-time Hooks ──────────────────────────────────────────────────────
-  // Nitro 2.x fires 'build:before' right before rollup starts.
+  // Nitro fires 'build:before' right before the bundler starts.
   // Config hooks are registered during createNitro() so they are ready when
   // build:before fires. Plugins are called directly (awaited) — they run their
   // scan/setup immediately rather than registering nested sub-hooks which would
@@ -119,6 +95,9 @@ export default defineNitroConfig({
       await actionsPlugin(nitro);
     },
   },
+
+  // Pinned in package.json. Without it, Nitro installs a bundler by itself.
+  builder: 'rolldown',
 
   compatibilityDate: '2026-02-28',
 

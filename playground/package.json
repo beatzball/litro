@@ -29,14 +29,14 @@
     "lit": "^3.2.1",
     "@lit-labs/ssr": "^3.3.0",
     "@lit-labs/ssr-client": "^1.1.7",
-    "h3": "^1.15.6",
     "@modelcontextprotocol/sdk": "^1.31.0",
     "zod": "^4.6.6",
     "@beatzball/sandpiper-client": "^0.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.13",
-    "nitropack": "^2.13.4",
+    "nitro": "3.0.26122300",
+    "rolldown": "^1.2.19",
     "vite": "^8.3.7",
     "typescript": "^5.7.3",
     "vitest": "^2.1.8"

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { build, copyPublicAssets, createNitro, prepare, prerender } from 'nitropack/core';
-import type { Nitro, NitroConfig } from 'nitropack';
+import { build, copyPublicAssets, createNitro, prepare, prerender } from 'nitro/builder';
+import type { Nitro, NitroConfig } from 'nitro/types';
 import { ssgPreset, ssrPreset } from '../../config/presets.js';
 import type { LitroRoute } from '../../types/route.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from '../ssg.js';
@@ -43,7 +43,7 @@ async function buildSite(
   mkdirSync(join(root, 'server/routes'), { recursive: true });
   writeFileSync(
     join(root, 'server/routes/[...].mjs'),
-    `import { defineEventHandler, getRequestURL, setResponseHeader } from 'h3';
+    `import { defineEventHandler, getRequestURL, setResponseHeader } from 'nitro/h3';
      import '#test-manifest';
      import { takePrerenderRoutes } from ${JSON.stringify(join(FRAMEWORK, 'src/runtime/prerender-routes.ts'))};
      export default defineEventHandler(async (event) => {

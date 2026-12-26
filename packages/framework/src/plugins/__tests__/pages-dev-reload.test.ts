@@ -14,7 +14,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import pagesPlugin from '../pages.js';
 
 const PAGE = `export default class P {}\n`;

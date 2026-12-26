@@ -23,7 +23,7 @@
  */
 
 import { normalize } from 'pathe';
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 
 /** Minimal shape of the Rollup plugin this module contributes. Typed locally
  *  so the framework does not take a direct dependency on Rollup's types. */

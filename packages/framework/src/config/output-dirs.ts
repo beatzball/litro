@@ -7,7 +7,7 @@
  * a `preset` key in the app's config. For some targets that folder is wrong:
  *
  * - Vercel reads `.vercel/output/` and Netlify reads
- *   `.netlify/functions-internal/`, so a server in `dist/server` is not
+ *   `.netlify/v1/functions/`, so a server in `dist/server` is not
  *   deployed.
  * - Netlify publishes `dist/`, so a server in `dist/server` is public.
  * - `nitro dev` empties its output folder on start, so it deleted the last
@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { Nitro, NitroConfig } from 'nitropack';
+import type { Nitro, NitroConfig } from 'nitro/types';
 
 type OutputDirs = NonNullable<NitroConfig['output']>;
 type OutputKey = 'dir' | 'serverDir' | 'publicDir';

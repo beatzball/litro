@@ -15,9 +15,8 @@
  * components are rendered on the server (DSD for Lit/FAST, plain HTML for Elena).
  */
 
-import { PassThrough } from 'node:stream';
-import { defineEventHandler, setResponseHeader, sendStream, getRequestHeader, getRequestURL } from 'h3';
-import type { EventHandler } from 'h3';
+import { defineEventHandler, setResponseHeader, getRequestHeader, getRequestURL } from 'nitro/h3';
+import type { EventHandler } from 'nitro/h3';
 import { buildShell } from './shell.js';
 import { appEntryUrl } from './app-entry.js';
 import { pagePreloadUrls } from './preloads.js';
@@ -29,7 +28,8 @@ import type { SkipLink } from './shell.js';
 import type { LitroRoute } from '../types/route.js';
 import type { PageDataFetcher } from './page-data.js';
 import type { FrameworkAdapter } from '../adapter/types.js';
-import { iterableToReadable } from '../adapter/stream.js';
+import { pageStream } from '../adapter/stream.js';
+import { rememberEvent } from './current-event.js';
 import { recoverRender } from './recover-render.js';
 
 export interface PageHandlerOptions {
@@ -174,6 +174,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
   }
 
   return defineEventHandler(async (event) => {
+    rememberEvent(event);
     // Content negotiation: if the client wants JSON, skip SSR and return only
     // the definePageData result. This allows LitroPage.fetchData() to call the
     // same page URL — no separate data API endpoint is needed.
@@ -199,8 +200,7 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       return {};
     }
 
-    // Always set the content-type header before any writes. This must be set
-    // before sendStream() is called so the header goes out in the first chunk.
+    // Set the content type here: Nitro sends a string body as text/plain.
     setResponseHeader(event, 'content-type', 'text/html; charset=utf-8');
     // Inform caches that the response varies by Accept — a JSON request and an
     // HTML request for the same URL produce different responses.
@@ -331,39 +331,16 @@ export function createPageHandler(options: PageHandlerOptions): EventHandler {
       const serverData = serverDataJson ? JSON.parse(serverDataJson) : undefined;
       const ssrIterable = adapter.renderPage(route.componentTag, serverData);
 
-      // Convert the async iterable to a Node.js Readable stream. A render that
-      // throws ends its markup and then ends normally, so the foot below always
-      // follows and the client can render the page.
-      const ssrReadable = iterableToReadable(recoverRender(ssrIterable, route.componentTag));
-
-      // Use a PassThrough stream to combine head + SSR output + foot into a
-      // single Readable that Nitro's sendStream() can consume.
-      const combined = new PassThrough();
-
-      // Write shell head synchronously. The browser starts parsing immediately.
-      combined.write(shell.head);
-
-      // Pipe the SSR Readable into combined without auto-closing so we can
-      // append the foot after the SSR stream ends.
-      ssrReadable.pipe(combined, { end: false });
-
-      ssrReadable.on('end', () => {
-        // Write the shell foot after the SSR output finishes, then close combined.
-        combined.write(shell.foot);
-        combined.end();
-      });
-
-      ssrReadable.on('error', (err: Error) => {
-        // The stream itself failed, not the render (see recoverRender above).
-        // Log it and end the combined stream. The browser will receive a
-        // truncated response, which is preferable to a hanging connection.
-        console.warn('[litro] SSR stream error for', route.componentTag, err);
-        combined.end();
-      });
-
-      // Hand the combined stream to Nitro. sendStream() pipes it to the
-      // underlying Node.js ServerResponse, respecting backpressure.
-      return sendStream(event, combined);
+      // A render that throws ends its markup and then ends normally, so the
+      // foot always follows and the client can render the page. An error that
+      // reaches the callback is one of the stream itself: the browser gets a
+      // truncated response, which is preferable to a hanging connection.
+      return pageStream(
+        shell.head,
+        recoverRender(ssrIterable, route.componentTag),
+        shell.foot,
+        (err) => console.warn('[litro] SSR stream error for', route.componentTag, err),
+      );
     } catch (err) {
       // SSR setup failure (e.g., dynamic import threw, or component accesses
       // window/document at module eval time). Log a warning and fall back to

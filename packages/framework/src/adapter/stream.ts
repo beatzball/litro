@@ -121,3 +121,53 @@ export function iterableToReadable(iterable: AsyncIterable<string>): Readable {
     },
   });
 }
+
+/**
+ * Joins `head`, the render and `foot` into one web stream, the response body
+ * of a page.
+ *
+ * The server reads the next part only when the client has taken the last one,
+ * and calls `cancel()` when the client leaves. That closes the renderer, so its
+ * `finally` blocks run.
+ */
+export function pageStream(
+  head: string,
+  render: AsyncIterable<string>,
+  foot: string,
+  onError: (error: unknown) => void,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let iterator: AsyncIterator<string> | undefined;
+  let sentHead = false;
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        if (!sentHead) {
+          sentHead = true;
+          controller.enqueue(encoder.encode(head));
+          return;
+        }
+        try {
+          iterator ??= render[Symbol.asyncIterator]();
+          for (;;) {
+            const { value, done } = await iterator.next();
+            if (done) break;
+            // An empty chunk would not ask for the next one.
+            if (value) {
+              controller.enqueue(encoder.encode(value));
+              return;
+            }
+          }
+          controller.enqueue(encoder.encode(foot));
+        } catch (error) {
+          onError(error);
+        }
+        controller.close();
+      },
+      async cancel() {
+        await iterator?.return?.();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}

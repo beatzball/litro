@@ -22,14 +22,13 @@
  * pattern — it reads the manifest and dispatches to the right component.
  */
 
-import type { Nitro } from 'nitropack';
+import type { Nitro } from 'nitro/types';
 import { resolve, join, relative } from 'pathe';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { fileToRoute, compareRoutes, assertUniqueComponentTags } from './path-to-route.js';
 import { clientFilesWithFetchers } from './client-fetchers.js';
 import { scanPageFiles } from './page-files.js';
 import { resolveAdapter } from '../adapter/resolve.js';
-import sideEffectsPlugin from './side-effects.js';
 import { prerenderPagesStatement, reportPrerenderRoutes } from './ssg.js';
 import { keepServerPrivate } from '../config/output-dirs.js';
 import { computeAppVersion, resolveClientDir } from './app-version.js';
@@ -300,13 +299,6 @@ async function writeServerManifest(rootDir: string, content: string): Promise<vo
  *   hooks['build:before'] rather than registering nested hooks.
  */
 export default async function pagesPlugin(nitro: Nitro): Promise<void> {
-  // Bare side-effect imports inside a page file — the lines that register the
-  // custom elements the page renders — are dropped from the Nitro server
-  // bundle unless the project's own modules are marked side-effectful. Without
-  // this the page manifest still reaches the bundle, but the components it
-  // pulls in do not, and SSR prints unexpanded tags. See side-effects.ts.
-  sideEffectsPlugin(nitro);
-
   // Static builds: this hook runs again after Nitro has prerendered the site.
   reportPrerenderRoutes(nitro);
   // Never write the server bundle into the public folder — see output-dirs.ts.
@@ -370,7 +362,7 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
           'so a page handler with inlineScripts: false keeps the shell scripts inline. ' +
           'Rebuild the client (vite build) so litroShellScriptsPlugin() writes every file.',
       );
-    } else if (found === 'none' && (await appSetsInlineScriptsFalse(nitro.options.srcDir))) {
+    } else if (found === 'none' && (await appSetsInlineScriptsFalse(nitro.options.serverDir || nitro.options.rootDir))) {
       nitro.logger.warn(
         '[litro] The server sets inlineScripts: false, but the client build has no shell ' +
           'script files, so the scripts stay inline and a strict script-src blocks them. ' +

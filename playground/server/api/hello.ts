@@ -10,7 +10,7 @@
  * fields, allowing the page component to use one unified `serverData` state.
  */
 
-import { defineEventHandler } from 'h3';
+import { defineEventHandler } from 'nitro/h3';
 
 export default defineEventHandler(() => ({
   message: 'Hello from the API!',
