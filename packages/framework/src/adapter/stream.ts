@@ -148,7 +148,12 @@ export function pageStream(
           return;
         }
         try {
-          iterator ??= render[Symbol.asyncIterator]();
+          if (!iterator) {
+            // A render mostly runs without a pause, so Node would send the head
+            // only when the render is over. Let it send the head first.
+            if (typeof setImmediate === 'function') await new Promise((r) => setImmediate(r));
+            iterator = render[Symbol.asyncIterator]();
+          }
           for (;;) {
             const { value, done } = await iterator.next();
             if (done) break;
