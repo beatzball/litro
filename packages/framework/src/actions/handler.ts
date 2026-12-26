@@ -102,6 +102,14 @@ function streamResponse(event: H3Event, iterable: AsyncIterable<unknown>): Reada
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
+        // The client left before the first value: do not start the action. The
+        // server reads one value even then, to let a stream clean up.
+        if (event.req.signal?.aborted) {
+          ended = true;
+          controller.close();
+          void stopIterable();
+          return;
+        }
         const next = await iterator.next();
         if (ended) return;
         if (!next.done) {

@@ -199,9 +199,14 @@ export function keepServerPrivate(nitro: Nitro): void {
   const { output, buildDir, rootDir, dev, preset } = nitro.options;
   if (dev || nitro.options.static) return;
   const published = publishedDir(nitro);
-  if (!isInside(published, output.serverDir)) return;
   // Cloudflare Pages runs `_worker.js` at the root and never serves it.
   if (relative(published, output.serverDir) === '_worker.js') return;
+  if (!isInside(published, output.serverDir)) {
+    // A static site for a server target that has its own server folder. Nitro
+    // writes only its build notes to `dir`, which nobody should download.
+    if (output.dir && isInside(published, output.dir)) output.dir = join(buildDir, 'output');
+    return;
+  }
 
   const from = relative(rootDir, output.serverDir);
   // `dir` moves too: some targets write their function entry to `<dir>/server`

@@ -156,7 +156,7 @@ describe('createActionHandler', () => {
     // Strip the Host header before the action handler runs, simulating a
     // client that sends Origin without Host.
     app.use(defineEventHandler((event) => {
-      delete event.node.req.headers.host;
+      event.req.headers.delete('host');
     }));
     const router = createRouter();
     router.post('/__litro/action/:id', createActionHandler(entries));
