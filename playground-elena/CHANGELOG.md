@@ -1,5 +1,14 @@
 # playground-elena
 
+## 0.0.32
+
+### Patch Changes
+
+- Updated dependencies [bf11193]
+- Updated dependencies [bf11193]
+- Updated dependencies [bf11193]
+  - @beatzball/litro@0.20.1
+
 ## 0.0.31
 
 ### Patch Changes
