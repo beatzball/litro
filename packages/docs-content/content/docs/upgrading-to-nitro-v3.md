@@ -12,6 +12,10 @@ If you run `litro dev`, `litro build` or `litro generate` on an app that still u
 
 You need **Node.js 22.22.0 or newer**. Node 20 no longer works.
 
+### If you come from 0.18 or older
+
+Read the notes for 0.19.0 on the [Upgrading](/docs/upgrading) page first. The [first load](/docs/core-concepts/client-router#the-first-load) now keeps the page that the server sent. A component that waits for the router to put in a fresh copy never starts, and the build does not show it. `static keepServerPage = false` on the page class brings the old way back.
+
 ## 1. `package.json`
 
 Remove `nitropack` and `h3`. Add `nitro` and `rolldown`. Update the Litro packages together:
@@ -82,6 +86,8 @@ The last two only matter when you type-check the file.
 
 The `publicAssets` folders now start at the folder of `nitro.config.ts`. They used to start at `server/`. With the old `../` the build finds no client files, and every script answers 404.
 
+Nitro v3 also serves the app's `public/` folder at `/` by itself, unless a `publicAssets` entry names that folder. If your app serves those files only from another URL, name the folder in `publicAssets` with that `baseURL`. Without the entry, the files are in the build and public at `/`.
+
 ## 4. `server/middleware/vite-dev.ts`
 
 Change the import of `defineEventHandler` and `fromNodeMiddleware` to `nitro/h3`. Then replace the line that stops the file in production:
@@ -139,7 +145,9 @@ The page route in `server/routes/[...].ts` returns a string for its 404 page. If
 | `event.node.req.method` | `event.req.method` |
 | `toWebRequest(event)` | `event.req` |
 
-The h3 helpers, such as `getRequestHeader()` and `getQuery()`, still work. `readBody()` changed: see the next part.
+The h3 helpers, such as `getRequestHeader()` and `getQuery()`, still work, with one difference: `getRequestHeader()` gives `undefined` for a header that the client sent with an empty value. If your code must tell an empty header from a missing one, use `event.req.headers.get(name)`. It gives `''` or `null`. `readBody()` changed: see the next part.
+
+A test that calls a handler with a `Request` has no `event.node` either.
 
 ### Read the body once
 
@@ -197,6 +205,18 @@ The same goes for an error of an API that you call: a 404 from it no longer beco
 The JSON body of an error is different too. A client that read `statusCode` or `statusMessage` must read `status` and `message`.
 
 An error that you throw in a Server Action is not affected.
+
+In a class that extends `H3Error`, `statusCode` and `statusMessage` are read-only. Pass `status` and `statusText` to the constructor:
+
+```ts
+import { H3Error } from 'nitro/h3';
+
+export class LoginNeeded extends H3Error {
+  constructor() {
+    super({ status: 401, statusText: 'Login needed', message: 'Log in first.' });
+  }
+}
+```
 
 ### Headers do not survive an error
 
@@ -262,7 +282,7 @@ pnpm litro build
 pnpm litro preview
 ```
 
-Open a page, follow a link, and send a form if you have one. Then run `litro dev` and edit a page.
+Do this in a real browser. Unit tests do not run the first load of a page. Open a page, use a button on it, follow a link, and send a form if you have one. Then run `litro dev` and edit a page.
 
 ## Common messages
 
