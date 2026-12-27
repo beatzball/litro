@@ -288,6 +288,13 @@ export const pageData = definePageData(async () => [pool, size, names, load()]);
   });
 });
 
+it('does not take a computed key for the property definePageData', () => {
+  const code = `import { formats } from './formats.js';
+const definePageData = 'compact';
+export const label = formats[definePageData](42);`;
+  expect(stripServerCode(code, { filename: 'src/a.ts', isPage: false })).toBeNull();
+});
+
 describe('registersElement', () => {
   const yes: Record<string, string> = {
     'a decorator': `@customElement('x-card') class Card extends LitElement {}`,

@@ -222,7 +222,9 @@ function readUnits(program: SyntaxNode, { isPage, serverNames, aliasCalls }: Str
     if (aliasCalls?.has(call.start)) return true;
     const callee = unwrap(call.callee);
     if (callee?.type === 'Identifier') return definers.has(callee.name);
-    const object = callee?.type === 'MemberExpression' ? unwrap(callee.object) : null;
+    // In `formats[definePageData]` the name is a variable, not the property.
+    const named = callee?.type === 'MemberExpression' && (!callee.computed || callee.property.type === 'Literal');
+    const object = named ? unwrap(callee!.object) : null;
     return object?.type === 'Identifier' && holders.has(object.name) && nameOf(callee!.property) === 'definePageData';
   };
   const isServerName = (name: string): boolean => (isPage ? SERVER_EXPORTS : serverNames)?.has(name) ?? false;
