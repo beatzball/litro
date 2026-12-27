@@ -289,6 +289,13 @@ async function writeServerManifest(rootDir: string, content: string): Promise<vo
 // ---------------------------------------------------------------------------
 
 /**
+ * Nitro entry files that run as a server process of their own and trap
+ * unhandled errors. Many hosting presets (heroku, render-com and others) use
+ * one of these under their own name, so the preset name does not tell.
+ */
+const OWN_PROCESS = /[\\/](?:node-server|node-cluster|bun|deno-server)(?:\.m?js)?$/;
+
+/**
  * The Litro page scanner plugin.
  *
  * Registered as a Nitro build-time plugin via `plugins` in nitro.config.ts:
@@ -360,6 +367,11 @@ export default async function pagesPlugin(nitro: Nitro): Promise<void> {
 
   // Lets an action called in-process find the event: see runtime/current-event.ts.
   nitro.options.plugins.push(fileURLToPath(new URL('../runtime/remember-event.js', import.meta.url)));
+
+  // Lets the server stop when its output is closed: see runtime/ignore-closed-output.ts.
+  if (OWN_PROCESS.test(nitro.options.entry ?? '')) {
+    nitro.options.plugins.push(fileURLToPath(new URL('../runtime/ignore-closed-output.js', import.meta.url)));
+  }
 
   // ---------------------------------------------------------------------------
   // Client entry version — see plugins/app-version.ts and runtime/app-entry.ts

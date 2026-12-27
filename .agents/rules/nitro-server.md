@@ -203,3 +203,19 @@ to show. With `drain` it takes about 0.3 seconds.
 **Check:** `packages/framework/src/plugins/__tests__/pages-dev-reload.test.ts`
 covers the setting. For the time itself, open a page under `litro dev`, edit its
 file, and watch the page.
+
+### NITRO-014 — A server build listens for `error` on stdout and stderr
+
+`pagesPlugin` adds `runtime/ignore-closed-output.ts` to every build whose Nitro
+entry runs as its own server process. Do not remove it, and do not add it for
+other entries or for `litro dev`.
+
+**Why:** Nitro logs an `uncaughtException` with `console.error`. When the pipe
+behind stderr is closed, that write fails and is the next `uncaughtException`.
+The server then loops at 100% CPU. The message that srvx prints on SIGTERM starts
+the loop, so only SIGKILL ended the process. The preset name does not tell which
+entry a build uses: `heroku` and others are `node-server` under another name.
+
+**Check:** `packages/framework/src/runtime/__tests__/ignore-closed-output.test.ts`
+closes the pipes of a real server. srvx handles no signals when `CI` or `TEST` is
+set, so such a test must clear both, or it passes without the fix.
