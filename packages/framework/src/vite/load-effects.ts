@@ -81,7 +81,8 @@ const isClassLike = (n: SyntaxNode | null | undefined): boolean =>
 
 /** What a FAST or Elena element definition can hold. */
 const DEFINITION_KEYS = new Set([
-  'name', 'template', 'styles', 'attributes', 'shadowOptions', 'elementOptions', 'registry', 'templateOptions', 'render',
+  'name', 'template', 'styles', 'attributes', 'shadowOptions', 'elementOptions', 'registry', 'templateOptions',
+  'lifecycleCallbacks', 'render',
   'props', 'events', 'tagName',
 ]);
 

@@ -6,4 +6,6 @@ Security: the client build now also removes a fetcher made with `definePageData`
 
   If your app does this, rebuild, deploy, delete the old files from your host and CDN, and replace any secret that was in that code.
 
-  A build can now stop with "calls definePageData() in a place that Litro cannot remove" for such a call inside an object, a class or a function, as it did for `definePageData` itself. Set the fetcher to a top-level constant. Litro does not see a name that a function returns, or that is set later, so prefer the name `definePageData`.
+  A build can now stop with "calls definePageData() in a place that Litro cannot remove" for such a call inside an object, a class or a function, as it did for `definePageData` itself. Set the fetcher to a top-level constant.
+
+  Litro follows the simple ways to rename the function, not every one, for example not a name set inside a function, or one from an npm package. So the build now also prints a warning, "definePageData gets another name here", for each app file where another name stays in the browser build. Call `definePageData` by its own name, and the warning goes away.

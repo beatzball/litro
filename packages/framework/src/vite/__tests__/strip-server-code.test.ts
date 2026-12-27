@@ -303,6 +303,7 @@ describe('registersElement', () => {
     'Card.define({ name })': `Card.define({ name: 'x-card', template });`,
     'Card.define({ name }) with a prefix': 'Card.define({ name: `${prefix}-card`, template });',
     'a helper and a class of the module': `class Card extends HTMLElement {} register('x-card', Card);`,
+    'Card.define({ ...base, lifecycleCallbacks })': `Card.define({ ...base, lifecycleCallbacks });`,
     'Card.define({ ...base })': `Card.define({ ...base, template });`,
     'a function that runs at once': `(() => { customElements.define('x-card', Card); })();`,
     'a static block': `class Card extends HTMLElement { static { customElements.define('x-card', this); } }`,

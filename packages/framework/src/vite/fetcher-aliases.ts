@@ -5,8 +5,9 @@
  * several: `export { definePageData as loader }`, `const load = litro.definePageData`,
  * `export const api = { load: definePageData }`. Its fetchers are server code
  * all the same. This follows a called name through the app's modules to the
- * thing it stands for. It does not run code: a function that RETURNS
- * `definePageData` is not seen through.
+ * thing it stands for. It does not run code, so it cannot follow every form.
+ * `givesAnotherName` finds the place where the other name begins, whatever
+ * happens to it after that, and the build prints a warning for it.
  *
  * Each module is read and parsed once per build, because an app can import
  * many names from one large index file.
@@ -107,10 +108,14 @@ function rootName(expression: SyntaxNode | null | undefined): string | null {
   return node?.type === 'Identifier' ? node.name : null;
 }
 
-/** `definePageData(...)`, `litro.definePageData(...)`, or a call of `import { definePageData as x }`. */
+/** The calls that `strip-server-code.ts` knows by itself: `definePageData(...)` and `litro.definePageData(...)`. */
 function byItsName(module: Module, call: SyntaxNode): boolean {
   const callee = unwrap(call.callee)!;
-  if (callee.type === 'MemberExpression') return keyOf(callee.property, callee.computed) === TARGET;
+  if (callee.type === 'MemberExpression') {
+    const object = unwrap(callee.object);
+    const holder = object?.type === 'Identifier' ? module.bindings.get(object.name) : undefined;
+    return !callee.computed && callee.property.name === TARGET && !!holder && 'source' in holder;
+  }
   const binding = module.bindings.get(callee.name);
   return !!binding && 'name' in binding && binding.name === TARGET;
 }
@@ -121,6 +126,8 @@ const mayBeFetcher = (arg: SyntaxNode | null | undefined): boolean =>
 
 export class FetcherAliases {
   private modules = new Map<string, Promise<Module | null>>();
+  /** Object literal → property → what it is. Objects can spread each other many times. */
+  private properties = new Map<SyntaxNode, Map<string, Meaning | null>>();
   /** `file name` → what that export is. Finished searches only. */
   private known = new Map<string, Meaning | null>();
 
@@ -133,17 +140,19 @@ export class FetcherAliases {
   async callsIn(file: string, program: SyntaxNode): Promise<Set<number>> {
     const module = describe(file, program);
     const found = new Set<number>();
+    const scopes = new Map<SyntaxNode, Map<string, number>>();
+    const free = (scope: SyntaxNode): Map<string, number> => {
+      if (!scopes.has(scope)) scopes.set(scope, freeNames(scope));
+      return scopes.get(scope)!;
+    };
     for (const statement of program.body as SyntaxNode[]) {
-      const calls: SyntaxNode[] = [];
-      collectCalls(statement, calls);
-      if (calls.length === 0) continue;
-      let free: Map<string, number> | undefined;
-      for (const call of calls) {
+      const calls: Array<{ call: SyntaxNode; inside: SyntaxNode[] }> = [];
+      collectCalls(statement, [statement.declaration ?? statement], calls);
+      for (const { call, inside } of calls) {
         const root = rootName(call.callee);
         if (!root || !module.bindings.has(root) || byItsName(module, call) || !mayBeFetcher(unwrap(call.arguments[0]))) continue;
         // A parameter or a local variable can have the same name.
-        free ??= freeNames(statement.declaration ?? statement);
-        if (!free.has(root)) continue;
+        if (!inside.every(scope => free(scope).has(root))) continue;
         if ((await this.meaning(module, call.callee, new Set()))?.kind === 'target') found.add(call.start);
       }
     }
@@ -199,11 +208,18 @@ export class FetcherAliases {
     const owner = await this.meaning(module, object, trail);
     if (owner?.kind === 'module') return this.exported(owner.file, key, trail);
     if (owner?.kind !== 'value' || owner.node.type !== 'ObjectExpression') return null;
-    for (const p of [...(owner.node.properties as SyntaxNode[])].reverse()) {
+    let known = this.properties.get(owner.node);
+    if (!known) this.properties.set(owner.node, (known = new Map()));
+    if (!known.has(key)) known.set(key, await this.property(owner.module, owner.node, key, trail));
+    return known.get(key)!;
+  }
+
+  private async property(module: Module, object: SyntaxNode, key: string, trail: Set<unknown>): Promise<Meaning | null> {
+    for (const p of [...(object.properties as SyntaxNode[])].reverse()) {
       if (p.type === 'SpreadElement') {
-        const spread = await this.member(owner.module, p.argument, key, new Set(trail));
+        const spread = await this.member(module, p.argument, key, new Set(trail));
         if (spread) return spread;
-      } else if (keyOf(p.key, p.computed) === key) return this.meaning(owner.module, p.value, trail);
+      } else if (keyOf(p.key, p.computed) === key) return this.meaning(module, p.value, trail);
     }
     return null;
   }
@@ -233,13 +249,96 @@ export class FetcherAliases {
   }
 }
 
-function collectCalls(node: unknown, out: SyntaxNode[]): void {
+/** Every call, with the functions it sits in. */
+function collectCalls(
+  node: unknown,
+  inside: SyntaxNode[],
+  out: Array<{ call: SyntaxNode; inside: SyntaxNode[] }>,
+): void {
   if (Array.isArray(node)) {
-    for (const n of node) collectCalls(n, out);
+    for (const n of node) collectCalls(n, inside, out);
     return;
   }
   if (typeof node !== 'object' || node === null) return;
   const n = node as SyntaxNode;
-  if (n.type === 'CallExpression') out.push(n);
-  for (const key in n) if (typeof n[key] === 'object') collectCalls(n[key], out);
+  if (n.type === 'CallExpression') out.push({ call: n, inside });
+  const next = /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(n.type) ? [...inside, n] : inside;
+  for (const key in n) if (typeof n[key] === 'object') collectCalls(n[key], next, out);
+}
+
+/**
+ * Offset of the first place where the module uses `definePageData` for
+ * something other than calling it, or passing it on under the same name.
+ * There it can get another name.
+ */
+export function givesAnotherName(program: SyntaxNode): number | null {
+  const names = new Set([TARGET]);
+  for (const s of program.body as SyntaxNode[]) {
+    if (s.type !== 'ImportDeclaration') continue;
+    for (const spec of s.specifiers as SyntaxNode[]) {
+      if (spec.type === 'ImportSpecifier' && nameOf(spec.imported) === TARGET) names.add(spec.local.name);
+    }
+  }
+  const is = (n: SyntaxNode | null | undefined): boolean => n?.type === 'Identifier' && names.has(n.name);
+  let found: number | null = null;
+  const visit = (node: unknown): void => {
+    if (found !== null || typeof node !== 'object' || node === null) return;
+    if (Array.isArray(node)) return node.forEach(visit);
+    const n = node as SyntaxNode;
+    if (typeof n.type !== 'string') return; // `{ pattern, flags }` of a regular expression
+    const use = (hit: boolean): void => {
+      if (hit) found = n.start;
+    };
+    switch (n.type) {
+      case 'ImportDeclaration':
+      case 'ExportAllDeclaration':
+        return;
+      case 'ExportSpecifier': {
+        const local = nameOf(n.local);
+        return use(n.exportKind !== 'type' && names.has(local) && nameOf(n.exported) !== TARGET);
+      }
+      case 'ExportNamedDeclaration':
+        if (n.exportKind === 'type') return;
+        if (n.source) {
+          return use((n.specifiers as SyntaxNode[]).some(
+            x => x.exportKind !== 'type' && nameOf(x.local) === TARGET && nameOf(x.exported) !== TARGET,
+          ));
+        }
+        break;
+      case 'Identifier':
+        return use(is(n));
+      case 'MemberExpression':
+        visit(n.object);
+        if (keyOf(n.property, n.computed) === TARGET) return use(true);
+        if (n.computed) visit(n.property);
+        return;
+      case 'Property':
+        // `{ definePageData }`, in an object or a pattern, keeps the name.
+        if (n.computed) visit(n.key);
+        if (keyOf(n.key, n.computed) === TARGET && is(n.value) && n.value.name === TARGET) return;
+        if (n.value?.type === 'AssignmentPattern') visit(n.value.right);
+        return keyOf(n.key, n.computed) === TARGET ? use(true) : visit(n.value);
+      case 'CallExpression': {
+        const callee = unwrap(n.callee);
+        if (callee?.type === 'MemberExpression') {
+          visit(callee.object);
+          if (callee.computed && keyOf(callee.property, true) !== TARGET) visit(callee.property);
+        } else if (!is(callee)) visit(callee);
+        return visit(n.arguments);
+      }
+      case 'FunctionDeclaration':
+      case 'VariableDeclarator':
+        // A function of the app's own that has the name.
+        for (const key in n) if (key !== 'id' || !is(n.id)) visit(n[key]);
+        return;
+    }
+    if (/^(?:PropertyDefinition|MethodDefinition|AccessorProperty|LabeledStatement)$/.test(n.type)) {
+      visit(n.decorators);
+      return n.type === 'LabeledStatement' ? visit(n.body) : visit(n.value);
+    }
+    if (n.type.startsWith('TS') && unwrap(n) === n) return;
+    for (const key in n) if (typeof n[key] === 'object' && key !== 'typeAnnotation') visit(n[key]);
+  };
+  visit(program.body);
+  return found;
 }

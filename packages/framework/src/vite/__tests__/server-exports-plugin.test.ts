@@ -205,6 +205,7 @@ export const format = (x: string) => x + 'browser-format';`,
     destructuring: [`${NS}export const { definePageData: dp } = litro;`, `import { dp } from './dp.js';`, 'dp'],
     'a constant in the same module': [`${DP}export { definePageData as dp };`, `import { dp } from './dp.js';\nconst load = dp;`, 'load'],
     'a namespace member in the same module': ['', `${NS}const load = litro.definePageData;`, 'load'],
+    'a quoted name': ['', `${NS}const l = litro;`, `l['definePageData']`],
     'export * as': [`export * as inner from './again.js';`, `import { inner } from './dp.js';`, 'inner.dp'],
     'modules in a circle': [`export * from './again.js';\nexport * from './last.js';`, `import { dp } from './dp.js';`, 'dp'],
   };
@@ -223,7 +224,8 @@ export const format = (x: string) => x + 'browser-format';`,
         .replace("'browser-page'", "'browser-page' + size"),
     });
     it(`removes a fetcher made with definePageData under another name: ${name}`, async () => {
-      const { all, code } = await buildApp(app(`export const posts = ${call}(async () => query() + 'marker-fetcher');`));
+      const { all, code, warnings } = await buildApp(app(`export const posts = ${call}(async () => query() + 'marker-fetcher');`));
+      expect(warnings).toEqual([]);
       expect(all).not.toContain('marker-fetcher');
       expect(all).not.toContain('marker-connection');
       expect(code).toContain('browser-size');
@@ -235,6 +237,34 @@ export const format = (x: string) => x + 'browser-format';`,
     });
   }
 
+  const MISSED: Record<string, [dp: string, posts: string]> = {
+    'set inside a function': [
+      `${DP}export const api = { load: definePageData };`,
+      `import { api } from './dp.js';\nexport const posts = (() => { const go = api.load; return go(async () => 'marker-fetcher'); })();`,
+    ],
+    'from a nested pattern': [
+      `${DP}export const api = { a: { load: definePageData } };`,
+      `import { api } from './dp.js';\nconst { a: { load } } = api;\nexport const posts = load(async () => 'marker-fetcher');`,
+    ],
+    'returned by a function': [
+      `${DP}export const get = () => definePageData;`,
+      `import { get } from './dp.js';\nexport const posts = get()(async () => 'marker-fetcher');`,
+    ],
+    'in the same module': ['', `${DP}let load: any;\nload = definePageData;\nexport const posts = load(async () => 'marker-fetcher');`],
+  };
+  for (const [name, [dp, posts]] of Object.entries(MISSED)) {
+    it(`warns about a name that it cannot follow: ${name}`, async () => {
+      const { all, warnings } = await buildApp({
+        ...PARTS,
+        'src/dp.ts': dp,
+        'src/data.ts': posts,
+        'src/card.ts': `import { posts } from './data.js';\n(globalThis as any).x = posts;`,
+      });
+      expect(all).toContain('marker-fetcher'); // if this is gone, Litro follows it now
+      expect(warnings.join()).toMatch(/src\/(?:dp|data)\.ts:\d+: definePageData gets another name here/);
+    });
+  }
+
   it('does not mistake other code for a fetcher under another name', async () => {
     const { code, warnings } = await buildApp({
       ...PARTS,
@@ -243,11 +273,14 @@ export const format = (x: string) => x + 'browser-format';`,
       'src/real.ts': `export const make = (f: any) => f;`,
       'src/dp.ts': `export { definePageData as dp } from '../lib/litro.js';`,
       'src/card.ts': `import { make } from './make.js';\nimport { dp } from './dp.js';\n(globalThis as any).x = [dp];
-const run = (dp: any) => dp(() => 'browser-card');\nexport const card = make(() => run((f: any) => f()));
-customElements.define('x-card', class extends HTMLElement { t = card(); });`,
+const run = (dp: any) => dp(() => 'browser-card');\nexport const unused = dp(async () => 1), card = make(() => run((f: any) => f())), inner = (dp: any) => dp(() => 'browser-inner');
+customElements.define('x-card', class extends HTMLElement { t = [card(), inner]; });`,
     });
     expect(code).toContain('browser-card');
-    expect(warnings).toEqual([]);
+    expect(code).toContain('browser-inner');
+    // Not one of them is an error. `dp` is there as a plain value, and the build says so.
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join()).toContain('src/dp.ts:1: definePageData gets another name here');
   });
 
   it('leaves a file that is not plain JavaScript to the plugin that reads it', async () => {
