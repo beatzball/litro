@@ -187,13 +187,72 @@ export const format = (x: string) => x + 'browser-format';`,
       // `definePageData` under a name of the app's own
       'src/data.ts': {
         'src/dp.ts': `export { definePageData as dp } from '../lib/litro.js';`,
-        'src/data.ts': `import { dp } from './dp.js';\nexport const d = dp(async () => 1);\nexport const f = (x: any) => x;`,
-        'src/card.ts': `import { f } from './data.js';\ncustomElements.define('x-card', class extends HTMLElement { t = f(1); });`,
+        'src/data.ts': `import { dp } from './dp.js';\nexport const all = { d: dp(async () => 1) };`,
+        'src/card.ts': `import { all } from './data.js';\ncustomElements.define('x-card', class extends HTMLElement { t = all; });`,
       },
     };
     for (const [file, files] of Object.entries(shapes)) {
       await expect(buildApp({ ...PARTS, ...files }), file).rejects.toThrow(`${file} calls definePageData() in a place`);
     }
+  });
+
+  const ALIASES: Record<string, Record<string, string>> = {
+    'a renamed re-export': { 'src/dp.ts': `export { definePageData as dp } from '../lib/litro.js';` },
+    'a renamed export of an import': {
+      'src/dp.ts': `import { definePageData } from '../lib/litro.js';\nexport { definePageData as dp };`,
+    },
+    'a constant': { 'src/dp.ts': `import * as litro from '../lib/litro.js';\nexport const dp = litro.definePageData;` },
+    'a constant of a constant': {
+      'src/dp.ts': `import { definePageData } from '../lib/litro.js';\nconst a = definePageData;\nexport const dp = a as any;`,
+    },
+    'two modules': {
+      'src/dp.ts': `export * from './dp2.js';\nexport * from './dp3.js';`,
+      'src/dp2.ts': `export * from './dp.js';`,
+      'src/dp3.ts': `import load from './dp4.js';\nexport { load as dp };`,
+      'src/dp4.ts': `import { definePageData } from '../lib/litro.js';\nexport default definePageData;`,
+    },
+  };
+  for (const [name, files] of Object.entries(ALIASES)) {
+    for (const [head, call] of [[`import { dp } from './dp.js';`, 'dp'], [`import * as own from './dp.js';`, 'own.dp']]) {
+      it(`removes a fetcher made with definePageData under another name: ${name}, ${call}()`, async () => {
+        const { all, code } = await buildApp({
+          ...PARTS,
+          ...files,
+          'src/data.ts': `${head}\nimport { query } from '../server/db.js';
+export const posts = ${call}(async () => query() + 'marker-fetcher');\nexport const size = 'browser-size';`,
+          'pages/index.ts': PAGE.replace("import { query } from '../server/db.js'", "import { posts, size } from '../src/data.js'")
+            .replace(/export const pageData.*/, 'export const pageData = posts;')
+            .replace("'browser-page'", "'browser-page' + size"),
+        });
+        expect(all).not.toContain('marker-fetcher');
+        expect(all).not.toContain('marker-connection');
+        expect(code).toContain('browser-size');
+      });
+    }
+  }
+
+  it('leaves alone a constant made with another imported function', async () => {
+    const { code } = await buildApp({
+      ...PARTS,
+      'src/make.ts': `export const definePage = (f: any) => f;\nexport { definePage as dp };`,
+      'src/card.ts': `import { dp } from './make.js';\nexport const card = dp(() => 'browser-card');
+customElements.define('x-card', class extends HTMLElement { t = card(); });`,
+    });
+    expect(code).toContain('browser-card');
+  });
+
+  it('does not take a server module for an element', async () => {
+    const { all, warnings } = await buildApp({
+      ...PARTS,
+      'src/services.ts': `import { container } from './container.js';
+class UserService { url = 'marker-connection'; }
+container.register('user-service', UserService);
+export const formatDate = (d: any) => d;`,
+      'src/container.ts': `export const container = { register(_n: string, _c: any) {} };`,
+      'pages/index.ts': FETCHER_ONLY('../src/services.js'),
+    });
+    expect(all).not.toContain('marker-');
+    expect(warnings.join()).toContain('src/services.ts:3 container.register()');
   });
 
   it('does not stop for definePageData without a fetcher, or for the words in a text', async () => {
@@ -312,6 +371,11 @@ describe('modules that only a removed import led to', () => {
       'node_modules/ui/i.js': `export * from './b.js';\nexport const fmt = x => x;`,
       'node_modules/ui/b.js': `class B extends HTMLElement { t = 'browser-card'; }\ncustomElements.define('ui-b', B);`,
     },
+    'a package that registers with a method': {
+      'src/card.ts': `export { fmt } from 'ui';`,
+      'node_modules/ui/package.json': `{ "name": "ui", "type": "module", "main": "i.js" }`,
+      'node_modules/ui/i.js': `const kit = { register: (n, c) => customElements.define(n, c) };\nclass B extends HTMLElement { t = 'browser-card'; }\nkit.register('ui-b', B);\nexport const fmt = x => x;`,
+    },
   };
   for (const [name, files] of Object.entries(forms)) {
     it(`keeps ${name}, and says so`, async () => {
@@ -325,9 +389,10 @@ describe('modules that only a removed import led to', () => {
       expect(all).not.toContain('marker-');
       expect(all).not.toContain(root);
       expect(warnings.join()).toMatch(/pages\/index\.ts: only server code uses the import that leads to /);
+      expect(warnings.join()).toContain('anyone can read it');
 
       // The warning says to import it directly. That has to be the end of it.
-      const direct = { 'a style sheet': '../src/card.css', 'an element package': 'ui' }[name] ?? '../src/card.js';
+      const direct = { 'a style sheet': '../src/card.css', 'an element package': 'ui', 'a package that registers with a method': 'ui' }[name] ?? '../src/card.js';
       const after = await buildApp({
         ...PARTS,
         ...files,

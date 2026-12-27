@@ -303,7 +303,8 @@ policy in `pnpm test:e2e:preview`; CI does not run that suite.
 `litroServerExportsPlugin()` keeps the default export of a page, and removes
 every other export that the component does not use: `pageData`,
 `generateRoutes`, `routeMeta` and any helper. It also removes every top-level
-constant set to a `definePageData()` call from every app module. The helpers and
+constant set to a `definePageData()` call from every app module, also when the
+app exports `definePageData` under a name of its own. The helpers and
 imports that only the removed code used go too. `litro build` passes the plugin to Vite itself, in
 `packages/framework/src/cli/client-build.ts`. Do not start `vite build` there as
 a command again, and do not move the step to a `transform` hook.
@@ -324,7 +325,9 @@ What the step cannot do, so keep it in mind when you write a page:
   element.
 - When only server code imports a module that registers an element, that module
   stays, and the build prints a warning. Any other code that ran on load is left
-  out, and the build prints a warning that names it.
+  out, and the build prints a warning that names it. In an app module, a helper
+  counts as a registration only when it is called by its own name:
+  `register('x-card', Card)`, not `container.register('user-service', UserService)`.
 - A `definePageData()` call inside a class, an object or a function cannot be
   removed. The build stops.
 

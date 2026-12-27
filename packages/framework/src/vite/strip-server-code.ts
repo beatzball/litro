@@ -63,6 +63,11 @@ export interface StripOptions {
    * unrelated module may have its own export called `routeMeta`.
    */
   serverNames?: ReadonlySet<string>;
+  /**
+   * Calls that stand for `definePageData` although the module imports it under
+   * a name of the app's own: `loader`, or `litro.loader`.
+   */
+  definers?: ReadonlySet<string>;
 }
 
 export interface RemovedImport {
@@ -177,9 +182,49 @@ function at(code: string, offset: number, filename: string): string {
 }
 
 /**
+ * Imported functions that a top-level constant is set to a call of, with the
+ * module and the name they come from. One of them may be `definePageData`
+ * under another name, which only the other module can tell.
+ */
+export function importedCalls(program: SyntaxNode): Array<{ callee: string; source: string; name: string }> {
+  const imported = new Map<string, { source: string; name: string | null }>();
+  for (const s of program.body as SyntaxNode[]) {
+    if (s.type !== 'ImportDeclaration' || s.importKind === 'type') continue;
+    for (const spec of s.specifiers as SyntaxNode[]) {
+      const name =
+        spec.type === 'ImportNamespaceSpecifier' ? null : spec.type === 'ImportDefaultSpecifier' ? 'default' : nameOf(spec.imported);
+      imported.set(spec.local.name, { source: s.source.value, name });
+    }
+  }
+  const out: Array<{ callee: string; source: string; name: string }> = [];
+  for (const s of program.body as SyntaxNode[]) {
+    const decl = s.declaration ?? s;
+    if (decl.type !== 'VariableDeclaration') continue;
+    for (const d of decl.declarations as SyntaxNode[]) {
+      const call = unwrap(d.init);
+      const callee = call?.type === 'CallExpression' ? calleeName(call) : null;
+      const from = callee && imported.get(callee.split('.')[0]!);
+      if (!from) continue;
+      const member = callee.split('.')[1];
+      if (from.name === null && member) out.push({ callee, source: from.source, name: member });
+      if (from.name !== null && !member) out.push({ callee, source: from.source, name: from.name });
+    }
+  }
+  return out;
+}
+
+/** `loader` or `litro.loader`; null for any other callee. */
+function calleeName(call: SyntaxNode): string | null {
+  const callee = unwrap(call.callee);
+  if (callee?.type === 'Identifier') return callee.name;
+  const object = callee?.type === 'MemberExpression' && !callee.computed ? unwrap(callee.object) : null;
+  return object?.type === 'Identifier' ? `${object.name}.${callee!.property.name}` : null;
+}
+
+/**
  * Splits the module into units, in source order.
  */
-function readUnits(program: SyntaxNode, { isPage, serverNames }: StripOptions): Unit[] {
+function readUnits(program: SyntaxNode, { isPage, serverNames, definers: known }: StripOptions): Unit[] {
   const units: Unit[] = [];
   const add = (statement: SyntaxNode, u: Partial<Unit>): void => {
     units.push({
@@ -196,27 +241,30 @@ function readUnits(program: SyntaxNode, { isPage, serverNames }: StripOptions): 
     });
   };
 
-  // Local names of `definePageData`, and of a namespace that may hold it.
-  const definers = new Set<string>();
-  const namespaces = new Set<string>();
+  // Local names of `definePageData`, and of an import that may hold it.
+  const definers = new Set<string>(known);
+  const holders = new Set<string>();
   for (const s of program.body as SyntaxNode[]) {
-    if (s.type !== 'ImportDeclaration') continue;
-    for (const spec of s.specifiers) {
-      if (spec.type === 'ImportSpecifier' && nameOf(spec.imported) === 'definePageData') definers.add(spec.local.name);
-      if (spec.type === 'ImportNamespaceSpecifier') namespaces.add(spec.local.name);
+    if (s.type === 'ImportDeclaration') {
+      for (const spec of s.specifiers) {
+        if (spec.type === 'ImportSpecifier' && nameOf(spec.imported) === 'definePageData') definers.add(spec.local.name);
+        else holders.add(spec.local.name);
+      }
+    }
+    // `const loader = definePageData;`
+    const decl = s.declaration ?? s;
+    if (decl.type !== 'VariableDeclaration') continue;
+    for (const d of decl.declarations as SyntaxNode[]) {
+      const init = unwrap(d.init);
+      if (d.id.type === 'Identifier' && init?.type === 'Identifier' && definers.has(init.name)) definers.add(d.id.name);
     }
   }
   const isFetcher = (init: SyntaxNode | null | undefined): boolean => {
     const call = unwrap(init);
-    if (call?.type !== 'CallExpression') return false;
-    const callee = unwrap(call.callee);
-    if (callee?.type === 'Identifier') return definers.has(callee.name);
-    return (
-      callee?.type === 'MemberExpression' &&
-      callee.object.type === 'Identifier' &&
-      namespaces.has(callee.object.name) &&
-      nameOf(callee.property) === 'definePageData'
-    );
+    const callee = call?.type === 'CallExpression' ? calleeName(call) : null;
+    if (!callee) return false;
+    const [object, member] = callee.split('.');
+    return definers.has(callee) || (member === 'definePageData' && holders.has(object!));
   };
   const isServerName = (name: string): boolean => (isPage ? SERVER_EXPORTS : serverNames)?.has(name) ?? false;
 

@@ -300,6 +300,9 @@ describe('registersElement', () => {
     'compose().define()': `FASTElement.compose(Card, { name: 'x-card' }).define();`,
     'Card.define()': `Card.define();`,
     'a helper that defines': `register('x-card', Card);`,
+    'Card.define({ name })': `Card.define({ name: 'x-card', template });`,
+    'Card.define({ name }) with a prefix': 'Card.define({ name: `${prefix}-card`, template });',
+    'Card.define({ ...base })': `Card.define({ ...base, template });`,
     'a function that runs at once': `(() => { customElements.define('x-card', Card); })();`,
     'a static block': `class Card extends HTMLElement { static { customElements.define('x-card', this); } }`,
   };
@@ -311,10 +314,20 @@ describe('registersElement', () => {
     'a database model': `const User = sequelize.define('user', { name: String });`,
     'a definition inside a function': `export function setup() { customElements.define('x-card', Card); }`,
     'a plain class': `export class Repo { define() {} }`,
+    'a service in a container': `container.register('user-service', UserService);`,
+    'an event handler': `bus.on('post-saved', Handler);`,
+    'a model with a table': `Post.define({ table: 'blog-posts' });`,
+    'a model with a name': `Post.define({ name: 'posts', table });`,
   };
   for (const [name, code] of Object.entries(no)) {
     it(`is not fooled by ${name}`, () => expect(registersElement(parseSource(code, 'x.ts').body)).toBe(false));
   }
+});
+
+it('registersElement counts any helper of an npm package', () => {
+  const { body } = parseSource(`ui.register('x-card', Card);`, 'x.js');
+  expect(registersElement(body, true)).toBe(true);
+  expect(registersElement(body)).toBe(false);
 });
 
 describe('stripServerCode: browser code that reads a server export', () => {
