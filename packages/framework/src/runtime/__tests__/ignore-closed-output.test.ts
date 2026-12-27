@@ -46,7 +46,10 @@ describe('ignore-closed-output', () => {
       stdio: ['ignore', 'pipe', 'pipe'],
     }));
     const exit = new Promise(done => child.once('exit', (code, signal) => done(code ?? signal)));
-    await new Promise(done => child.stdout!.once('data', done));
+    let log = '';
+    child.stderr!.on('data', chunk => (log += chunk));
+    const started = new Promise(done => child.stdout!.once('data', () => done('started')));
+    expect(await Promise.race([started, exit]), log).toBe('started');
     child.stdout!.destroy();
     child.stderr!.destroy();
     await new Promise(done => setTimeout(done, 200));

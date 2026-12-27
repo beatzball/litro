@@ -30,9 +30,10 @@ import { dirname, normalize, relative } from 'pathe';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { scanPageFiles } from '../plugins/page-files.js';
 import type { SyntaxNode } from './free-names.js';
-import { fetcherCalls, loadEffects, mentionsRegistry, ownNames, registersElement, unwrap } from './load-effects.js';
+import { FetcherAliases } from './fetcher-aliases.js';
+import { fetcherCalls, loadEffects, mentionsRegistry, ownNames, registersElement } from './load-effects.js';
 import {
-  importedCalls,
+  cannotRemove,
   parseSource,
   SERVER_EXPORTS,
   ServerCodeInBrowserError,
@@ -223,67 +224,6 @@ function pageSources(program: SyntaxNode, isServerName: (name: string) => boolea
   return out;
 }
 
-/**
- * True when the module exports `definePageData` as `name`.
- *
- * An app may give it a name of its own: `export { definePageData as loader }`,
- * or `export const loader = definePageData`. The search goes through the app's
- * modules only, and `trail` ends it when two modules re-export each other.
- */
-async function exportsDefiner(ctx: Context, file: string, name: string, trail = new Set<string>()): Promise<boolean> {
-  const step = `${name} ${file}`;
-  if (trail.has(step) || inNodeModules(file)) return false;
-  trail.add(step);
-  const parsed = await parseFile(file);
-  if (!parsed) return false;
-  const body = parsed.program.body as SyntaxNode[];
-  const nameOf = (n: SyntaxNode): string => n.name ?? n.value;
-  const from = async (source: string, original: string): Promise<boolean> => {
-    if (original === 'definePageData') return true;
-    const target = await appModule(ctx, source, file);
-    return target !== null && exportsDefiner(ctx, target, original, trail);
-  };
-  /** What a name of this module stands for. */
-  const local = async (id: string, seen = new Set<string>()): Promise<boolean> => {
-    if (seen.has(id)) return false;
-    seen.add(id);
-    for (const s of body) {
-      if (s.type === 'ImportDeclaration' && s.importKind !== 'type') {
-        const spec = (s.specifiers as SyntaxNode[]).find(x => x.local.name === id);
-        if (spec?.type === 'ImportSpecifier') return from(s.source.value, nameOf(spec.imported));
-        if (spec?.type === 'ImportDefaultSpecifier') return from(s.source.value, 'default');
-      }
-      const decl = s.declaration ?? s;
-      if (decl.type !== 'VariableDeclaration') continue;
-      const init = unwrap((decl.declarations as SyntaxNode[]).find(d => d.id.name === id)?.init);
-      if (init?.type === 'Identifier') return local(init.name, seen);
-      if (init?.type === 'MemberExpression' && !init.computed) return init.property.name === 'definePageData';
-    }
-    return false;
-  };
-
-  for (const s of body) {
-    if (s.exportKind === 'type') continue;
-    if (s.type === 'ExportDefaultDeclaration' && name === 'default') {
-      const value = unwrap(s.declaration);
-      return value?.type === 'Identifier' && local(value.name);
-    }
-    if (s.type !== 'ExportNamedDeclaration') continue;
-    if (s.declaration?.type === 'VariableDeclaration') {
-      if ((s.declaration.declarations as SyntaxNode[]).some(d => d.id.name === name)) return local(name);
-      continue;
-    }
-    const spec = (s.specifiers as SyntaxNode[]).find(x => nameOf(x.exported) === name);
-    if (spec) return s.source ? from(s.source.value, nameOf(spec.local)) : local(nameOf(spec.local));
-  }
-  for (const s of body) {
-    if (s.type === 'ExportAllDeclaration' && !s.exported && s.exportKind !== 'type' && (await from(s.source.value, name))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /** Names that a module takes from others, by import or by re-export. */
 function importedNames(code: string): Array<{ name: string; source: string }> {
   const out: Array<{ name: string; source: string }> = [];
@@ -350,32 +290,11 @@ export function litroServerExportsPlugin(): Plugin {
   /** Code that ran on load and is gone → the file it was in, if not a page's own. */
   const leftOut = new Map<string, string | null>();
   const packages = new Map<string, Promise<boolean>>();
-  /** `name file` → whether that export is `definePageData`. */
-  const aliases = new Map<string, Promise<boolean>>();
+  let aliases: FetcherAliases;
 
   const shown = (file: string): string => {
     const rel = relative(config.root, file);
     return rel.startsWith('..') ? file : rel;
-  };
-
-  /** `loader` and `litro.loader`: calls in the file that stand for `definePageData`. */
-  const definersIn = async (ctx: Context, source: string, file: string): Promise<Set<string>> => {
-    const found = new Set<string>();
-    let program: SyntaxNode;
-    try {
-      program = parseSource(source, file);
-    } catch {
-      return found; // the bundler, or `stripServerCode`, reports it
-    }
-    for (const call of importedCalls(program)) {
-      if (found.has(call.callee)) continue;
-      const target = await appModule(ctx, call.source, file);
-      if (!target || inNodeModules(target)) continue;
-      const key = `${call.name} ${target}`;
-      if (!aliases.has(key)) aliases.set(key, exportsDefiner(ctx, target, call.name));
-      if (await aliases.get(key)) found.add(call.callee);
-    }
-    return found;
   };
 
   return {
@@ -391,7 +310,14 @@ export function litroServerExportsPlugin(): Plugin {
     async buildStart() {
       if (!active) return;
       const ctx = this as unknown as Context;
-      for (const map of [removed, behindPages, leftOut, packages, aliases]) map.clear();
+      for (const map of [removed, behindPages, leftOut, packages]) map.clear();
+      aliases = new FetcherAliases({
+        resolve: async (source, importer) => {
+          const file = await appModule(ctx, source, importer);
+          return file && !inNodeModules(file) ? file : null;
+        },
+        parse: async file => (await parseFile(file))?.program ?? null,
+      });
       pages = new Set(await Promise.all((await scanPageFiles(config.root)).map(realFile)));
       const queue = [...pages];
       for (const file of queue) {
@@ -429,12 +355,21 @@ export function litroServerExportsPlugin(): Plugin {
         }
         const serverNames = behindPages.get(file);
         source = source.replace(/^\uFEFF/, '');
-        const definers = await definersIn(ctx, source, file);
-        if (!isPage && !serverNames && definers.size === 0 && !source.includes('definePageData')) return null;
+        const byName = isPage || serverNames !== undefined || source.includes('definePageData');
 
         let result;
         try {
-          result = stripServerCode(source, { filename: shown(file), isPage, serverNames, definers });
+          let program: SyntaxNode;
+          try {
+            program = parseSource(source, file);
+          } catch (error) {
+            // Another plugin may turn this file into JavaScript first.
+            if (!byName) return null;
+            throw error;
+          }
+          const aliasCalls = await aliases.callsIn(file, program);
+          if (!byName && aliasCalls.size === 0) return null;
+          result = stripServerCode(source, { filename: shown(file), isPage, serverNames, aliasCalls });
         } catch (error) {
           if (error instanceof ServerCodeInBrowserError) return ctx.error(`[litro] ${error.message}`);
           return ctx.error(`[litro] ${shown(file)}: could not read the file. ${(error as Error).message}`);
@@ -525,11 +460,7 @@ export function litroServerExportsPlugin(): Plugin {
         if (chunk.type !== 'chunk') continue;
         for (const [id, { code }] of Object.entries(chunk.modules)) {
           if (!code?.includes('definePageData') || fetcherCalls(parseSource(code, 'module.js')).length === 0) continue;
-          this.error(
-            `[litro] ${shown(normalize(id.split('?')[0]!))} calls definePageData() in a place that Litro cannot remove from ` +
-              `the browser build, so the source of the fetcher would be public. Export the result from the page as ` +
-              `\`pageData\`, or set it to a top-level constant.`,
-          );
+          this.error(`[litro] ${cannotRemove(shown(normalize(id.split('?')[0]!)))}`);
         }
       }
     },

@@ -304,7 +304,7 @@ policy in `pnpm test:e2e:preview`; CI does not run that suite.
 every other export that the component does not use: `pageData`,
 `generateRoutes`, `routeMeta` and any helper. It also removes every top-level
 constant set to a `definePageData()` call from every app module, also when the
-app exports `definePageData` under a name of its own. The helpers and
+app gives `definePageData` a name of its own (`vite/fetcher-aliases.ts`). The helpers and
 imports that only the removed code used go too. `litro build` passes the plugin to Vite itself, in
 `packages/framework/src/cli/client-build.ts`. Do not start `vite build` there as
 a command again, and do not move the step to a `transform` hook.
