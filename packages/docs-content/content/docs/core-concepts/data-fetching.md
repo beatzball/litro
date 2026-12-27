@@ -57,7 +57,7 @@ export class BlogSlugPage extends LitroPage {
 - **A bare import stays.** `import './setup.js'` runs in the browser too, because such an import can register an element.
 - **Some code cannot be removed.** A `definePageData()` call inside a class, an object or a function stops the build. Set it to a top-level constant.
 
-The build prints a warning when it leaves out code that runs on load, for example `analytics.start()`, because only server code uses it. If the browser needs that code, put it in a module and import it in the page with `import './analytics.js'`. The build also warns when it keeps a module only because it registers an element.
+The build prints a warning when it leaves out code that runs on load, for example `analytics.start()`, because only server code uses it. If the browser needs that code, put it in a module and import it in the page with `import './analytics.js'`. The build also warns when it keeps a module only because it registers an element. Anyone can read a module that stays, so never put a secret in one.
 
 `litro dev` serves your source files as they are, fetchers included. Do not expose the dev server to a network you do not trust. `--host`, and a port that a container publishes, do that.
 

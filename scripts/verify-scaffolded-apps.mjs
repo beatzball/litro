@@ -444,7 +444,8 @@ async function serverProblem(entry, cwd) {
   const port = await freePort();
   const server = spawn(process.execPath, [entry], {
     cwd,
-    env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: '', NITRO_HOST: '' },
+    // With CI or TEST set, the server does not handle stop signals itself.
+    env: { ...process.env, CI: '', TEST: '', NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: '', NITRO_HOST: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -472,6 +473,13 @@ async function serverProblem(entry, cwd) {
       if (!html.replace(/<!--.*?-->/gs, '').includes('Created using')) {
         return failed('GET / answered 200, but the page has no <litro-footer> credit line, so it did not render.');
       }
+      // The program that started it is gone, and then it gets a stop signal.
+      // A write to a closed pipe must not keep it alive (issue 398).
+      server.stdout.destroy();
+      server.stderr.destroy();
+      server.kill('SIGTERM');
+      await Promise.race([exit, new Promise((done) => setTimeout(done, 10_000).unref())]);
+      if (!stopped) return failed('With stdout and stderr closed, the server does not stop on SIGTERM.');
       return null;
     }
     return failed('The server did not answer GET / in 30 seconds.');

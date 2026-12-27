@@ -30,8 +30,10 @@ import { dirname, normalize, relative } from 'pathe';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { scanPageFiles } from '../plugins/page-files.js';
 import type { SyntaxNode } from './free-names.js';
+import { FetcherAliases, givesAnotherName } from './fetcher-aliases.js';
 import { fetcherCalls, loadEffects, mentionsRegistry, ownNames, registersElement } from './load-effects.js';
 import {
+  cannotRemove,
   parseSource,
   SERVER_EXPORTS,
   ServerCodeInBrowserError,
@@ -95,7 +97,7 @@ async function packageRegistersElement(ctx: Context, entry: string): Promise<boo
   for (const file of seen) {
     const parsed = await parseFile(file);
     if (!parsed) continue;
-    if (/\bdefine\b|customElement/i.test(parsed.code) && registersElement(parsed.program.body)) return true;
+    if (/\bdefine\b|customElement/i.test(parsed.code) && registersElement(parsed.program.body, true)) return true;
     for (const { source } of staticSources(parsed.program)) {
       const target = await appModule(ctx, source, file);
       if (target?.startsWith(folder) && seen.size < PACKAGE_FILE_LIMIT) seen.add(target);
@@ -288,6 +290,9 @@ export function litroServerExportsPlugin(): Plugin {
   /** Code that ran on load and is gone → the file it was in, if not a page's own. */
   const leftOut = new Map<string, string | null>();
   const packages = new Map<string, Promise<boolean>>();
+  let aliases: FetcherAliases;
+  /** `file:line` where `definePageData` gets another name in code that stays. */
+  const renamed = new Set<string>();
 
   const shown = (file: string): string => {
     const rel = relative(config.root, file);
@@ -307,7 +312,14 @@ export function litroServerExportsPlugin(): Plugin {
     async buildStart() {
       if (!active) return;
       const ctx = this as unknown as Context;
-      for (const map of [removed, behindPages, leftOut, packages]) map.clear();
+      for (const map of [removed, behindPages, leftOut, packages, renamed]) map.clear();
+      aliases = new FetcherAliases({
+        resolve: async (source, importer) => {
+          const file = await appModule(ctx, source, importer);
+          return file && !inNodeModules(file) ? file : null;
+        },
+        parse: async file => (await parseFile(file))?.program ?? null,
+      });
       pages = new Set(await Promise.all((await scanPageFiles(config.root)).map(realFile)));
       const queue = [...pages];
       for (const file of queue) {
@@ -344,12 +356,26 @@ export function litroServerExportsPlugin(): Plugin {
           return null; // another plugin's virtual module
         }
         const serverNames = behindPages.get(file);
-        if (!isPage && !serverNames && !source.includes('definePageData')) return null;
         source = source.replace(/^\uFEFF/, '');
+        const byName = isPage || serverNames !== undefined || source.includes('definePageData');
 
         let result;
         try {
-          result = stripServerCode(source, { filename: shown(file), isPage, serverNames });
+          let program: SyntaxNode;
+          try {
+            program = parseSource(source, file);
+          } catch (error) {
+            // Another plugin may turn this file into JavaScript first.
+            if (!byName) return null;
+            throw error;
+          }
+          const aliasCalls = await aliases.callsIn(file, program);
+          if (!byName && aliasCalls.size === 0) return null;
+          result = stripServerCode(source, { filename: shown(file), isPage, serverNames, aliasCalls });
+          // What is left after the removal: a rename that Litro followed is gone.
+          const left = result?.code ?? source;
+          const other = left.includes('definePageData') ? givesAnotherName(result ? parseSource(left, file) : program) : null;
+          if (other !== null) renamed.add(`${shown(file)}:${lineOf(left, other)}`);
         } catch (error) {
           if (error instanceof ServerCodeInBrowserError) return ctx.error(`[litro] ${error.message}`);
           return ctx.error(`[litro] ${shown(file)}: could not read the file. ${(error as Error).message}`);
@@ -374,8 +400,8 @@ export function litroServerExportsPlugin(): Plugin {
           ctx.warn(
             `[litro] ${shown(file)}: only server code uses the import that leads to ${kept.join(', ')}, but loading it ` +
               `registers an element or adds a style sheet. So it stays in the browser build, with everything it ` +
-              `imports. If the page needs it, import it directly (import './x.js'). If not, let the server code ` +
-              `import from a module without it.`,
+              `imports, and anyone can read it there. If the page needs it, import it directly (import './x.js'). If ` +
+              `it is server code, move the registration or the style sheet to a module of its own.`,
           );
         }
 
@@ -418,6 +444,14 @@ export function litroServerExportsPlugin(): Plugin {
         }
       }
 
+      if (renamed.size > 0) {
+        ctx.warn(
+          `[litro] ${[...renamed].join(', ')}: definePageData gets another name here. Litro follows the simple ways to ` +
+            `do that. If it misses one, the source of a fetcher is in the browser build, where anyone can read it. ` +
+            `Import definePageData from '@beatzball/litro' and call it by that name.`,
+        );
+      }
+
       // A module that other browser code imports still runs.
       const present = new Set([...ctx.getModuleIds()].map(id => normalize(id.split('?')[0]!)));
       const texts = [...leftOut].filter(([, file]) => file === null || !present.has(file)).map(([text]) => text);
@@ -440,11 +474,7 @@ export function litroServerExportsPlugin(): Plugin {
         if (chunk.type !== 'chunk') continue;
         for (const [id, { code }] of Object.entries(chunk.modules)) {
           if (!code?.includes('definePageData') || fetcherCalls(parseSource(code, 'module.js')).length === 0) continue;
-          this.error(
-            `[litro] ${shown(normalize(id.split('?')[0]!))} calls definePageData() in a place that Litro cannot remove from ` +
-              `the browser build, so the source of the fetcher would be public. Export the result from the page as ` +
-              `\`pageData\`, or set it to a top-level constant.`,
-          );
+          this.error(`[litro] ${cannotRemove(shown(normalize(id.split('?')[0]!)))}`);
         }
       }
     },

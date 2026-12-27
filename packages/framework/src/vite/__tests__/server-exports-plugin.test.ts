@@ -184,16 +184,141 @@ export const format = (x: string) => x + 'browser-format';`,
       'pages/index.ts': {
         'pages/index.ts': PAGE.replace('greeting:', `static loader = definePageData(async () => query());\n  greeting:`),
       },
-      // `definePageData` under a name of the app's own
-      'src/data.ts': {
-        'src/dp.ts': `export { definePageData as dp } from '../lib/litro.js';`,
-        'src/data.ts': `import { dp } from './dp.js';\nexport const d = dp(async () => 1);\nexport const f = (x: any) => x;`,
-        'src/card.ts': `import { f } from './data.js';\ncustomElements.define('x-card', class extends HTMLElement { t = f(1); });`,
-      },
     };
     for (const [file, files] of Object.entries(shapes)) {
       await expect(buildApp({ ...PARTS, ...files }), file).rejects.toThrow(`${file} calls definePageData() in a place`);
     }
+  });
+
+  const DP = `import { definePageData } from '../lib/litro.js';\n`;
+  const NS = `import * as litro from '../lib/litro.js';\n`;
+  // How an app can come to its own name → [the module with the name, how data.ts imports it, the call].
+  const ALIASES: Record<string, [dp: string, head: string, call: string]> = {
+    'a renamed re-export': [`export { definePageData as dp } from '../lib/litro.js';`, `import { dp } from './dp.js';`, 'dp'],
+    'a renamed export of an import': [`${DP}export { definePageData as dp };`, `import { dp } from './dp.js';`, 'dp'],
+    'a namespace of the app': [`${DP}export { definePageData as dp };`, `import * as own from './dp.js';`, 'own.dp'],
+    'a constant': [`${NS}export const dp = litro.definePageData;`, `import { dp } from './dp.js';`, 'dp'],
+    'a constant of a constant': [`${DP}const a = definePageData;\nexport const dp = a as any;`, `import { dp } from './dp.js';`, 'dp'],
+    'a default export': [`${NS}export default litro.definePageData;`, `import load from './dp.js';`, 'load'],
+    'an object': [`${DP}export const api = { load: definePageData };`, `import { api } from './dp.js';`, 'api.load'],
+    'an object in an object': [`${DP}const a = { load: definePageData };\nexport default { ...a, x: 1 };`, `import api from './dp.js';`, 'api.load'],
+    destructuring: [`${NS}export const { definePageData: dp } = litro;`, `import { dp } from './dp.js';`, 'dp'],
+    'a constant in the same module': [`${DP}export { definePageData as dp };`, `import { dp } from './dp.js';\nconst load = dp;`, 'load'],
+    'a namespace member in the same module': ['', `${NS}const load = litro.definePageData;`, 'load'],
+    'a quoted name': ['', `${NS}const l = litro;`, `l['definePageData']`],
+    'export * as': [`export * as inner from './again.js';`, `import { inner } from './dp.js';`, 'inner.dp'],
+    'modules in a circle': [`export * from './again.js';\nexport * from './last.js';`, `import { dp } from './dp.js';`, 'dp'],
+  };
+  const MORE = {
+    'src/again.ts': `export * from './dp.js';\nexport { definePageData as dp } from '../lib/litro.js';`,
+    'src/last.ts': `export * from './again.js';`,
+  };
+  for (const [name, [dp, head, call]] of Object.entries(ALIASES)) {
+    const app = (posts: string): Record<string, string> => ({
+      ...PARTS,
+      ...MORE,
+      'src/dp.ts': dp,
+      'src/data.ts': `import { query } from '../server/db.js';\n${head}\n${posts}\nexport const size = 'browser-size';`,
+      'pages/index.ts': PAGE.replace("import { query } from '../server/db.js'", "import { posts, size } from '../src/data.js'")
+        .replace(/export const pageData.*/, 'export const pageData = posts;')
+        .replace("'browser-page'", "'browser-page' + size"),
+    });
+    it(`removes a fetcher made with definePageData under another name: ${name}`, async () => {
+      const { all, code, warnings } = await buildApp(app(`export const posts = ${call}(async () => query() + 'marker-fetcher');`));
+      expect(warnings).toEqual([]);
+      expect(all).not.toContain('marker-fetcher');
+      expect(all).not.toContain('marker-connection');
+      expect(code).toContain('browser-size');
+    });
+    it(`stops the build when that fetcher sits in an object: ${name}`, async () => {
+      await expect(buildApp(app(`export const posts = { d: ${call}(async () => query()) };`))).rejects.toThrow(
+        /src\/data\.ts:\d+ calls definePageData\(\) in a place/,
+      );
+    });
+  }
+
+  const MISSED: Record<string, [dp: string, posts: string]> = {
+    'set inside a function': [
+      `${DP}export const api = { load: definePageData };`,
+      `import { api } from './dp.js';\nexport const posts = (() => { const go = api.load; return go(async () => 'marker-fetcher'); })();`,
+    ],
+    'from a nested pattern': [
+      `${DP}export const api = { a: { load: definePageData } };`,
+      `import { api } from './dp.js';\nconst { a: { load } } = api;\nexport const posts = load(async () => 'marker-fetcher');`,
+    ],
+    'returned by a function': [
+      `${DP}export const get = () => definePageData;`,
+      `import { get } from './dp.js';\nexport const posts = get()(async () => 'marker-fetcher');`,
+    ],
+    'in the same module': ['', `${DP}let load: any;\nload = definePageData;\nexport const posts = load(async () => 'marker-fetcher');`],
+  };
+  for (const [name, [dp, posts]] of Object.entries(MISSED)) {
+    it(`warns about a name that it cannot follow: ${name}`, async () => {
+      const { all, warnings } = await buildApp({
+        ...PARTS,
+        'src/dp.ts': dp,
+        'src/data.ts': posts,
+        'src/card.ts': `import { posts } from './data.js';\n(globalThis as any).x = posts;`,
+      });
+      expect(all).toContain('marker-fetcher'); // if this is gone, Litro follows it now
+      expect(warnings.join()).toMatch(/src\/(?:dp|data)\.ts:\d+: definePageData gets another name here/);
+    });
+  }
+
+  it('does not mistake other code for a fetcher under another name', async () => {
+    const { code, warnings } = await buildApp({
+      ...PARTS,
+      'src/types.ts': `export type definePageData = 1;`,
+      'src/make.ts': `export { type definePageData as make } from './types.js';\nexport * from './real.js';`,
+      'src/real.ts': `export const make = (f: any) => f;`,
+      'src/dp.ts': `export { definePageData as dp } from '../lib/litro.js';`,
+      'src/card.ts': `import { make } from './make.js';\nimport { dp } from './dp.js';\n(globalThis as any).x = [dp];
+const run = (dp: any) => dp(() => 'browser-card');\nexport const unused = dp(async () => 1), card = make(() => run((f: any) => f())), inner = (dp: any) => dp(() => 'browser-inner');
+customElements.define('x-card', class extends HTMLElement { t = [card(), inner]; });`,
+    });
+    expect(code).toContain('browser-card');
+    expect(code).toContain('browser-inner');
+    // Not one of them is an error. `dp` is there as a plain value, and the build says so.
+    expect(warnings).toHaveLength(2);
+    expect(warnings.join()).toContain('src/dp.ts:1: definePageData gets another name here');
+  });
+
+  it('leaves a file that is not plain JavaScript to the plugin that reads it', async () => {
+    const reader: Plugin = {
+      name: 'reader',
+      load: id => (id.endsWith('/odd.js') ? `export const odd = 'browser-odd';` : null),
+    };
+    const { code } = await buildApp(
+      { ...PARTS, 'src/odd.js': `@@ not javascript`, 'src/card.ts': `import { odd } from './odd.js';\n(globalThis as any).odd = odd;` },
+      [litroServerExportsPlugin(), reader],
+    );
+    expect(code).toContain('browser-odd');
+  });
+
+  it('leaves alone a constant made with another imported function', async () => {
+    const { code } = await buildApp({
+      ...PARTS,
+      'src/make.ts': `export const definePage = (f: any) => f;\nexport { definePage as dp };`,
+      'src/card.ts': `import { dp } from './make.js';\nexport const card = dp(() => 'browser-card');
+customElements.define('x-card', class extends HTMLElement { t = card(); });`,
+    });
+    expect(code).toContain('browser-card');
+  });
+
+  it('does not take a server module for an element', async () => {
+    const { all, warnings } = await buildApp({
+      ...PARTS,
+      'src/services.ts': `import { container } from './container.js';
+class UserService { url = 'marker-connection'; }
+container.register('user-service', UserService);
+const { register } = container;
+register('user-service', UserService);
+export const formatDate = (d: any) => d;`,
+      'src/container.ts': `export const container = { register(_n: string, _c: any) {} };`,
+      'pages/index.ts': FETCHER_ONLY('../src/services.js'),
+    });
+    expect(all).not.toContain('marker-');
+    expect(warnings.join()).toContain('src/services.ts:3 container.register()');
   });
 
   it('does not stop for definePageData without a fetcher, or for the words in a text', async () => {
@@ -312,6 +437,11 @@ describe('modules that only a removed import led to', () => {
       'node_modules/ui/i.js': `export * from './b.js';\nexport const fmt = x => x;`,
       'node_modules/ui/b.js': `class B extends HTMLElement { t = 'browser-card'; }\ncustomElements.define('ui-b', B);`,
     },
+    'a package that registers with a method': {
+      'src/card.ts': `export { fmt } from 'ui';`,
+      'node_modules/ui/package.json': `{ "name": "ui", "type": "module", "main": "i.js" }`,
+      'node_modules/ui/i.js': `const kit = { register: (n, c) => customElements.define(n, c) };\nclass B extends HTMLElement { t = 'browser-card'; }\nkit.register('ui-b', B);\nexport const fmt = x => x;`,
+    },
   };
   for (const [name, files] of Object.entries(forms)) {
     it(`keeps ${name}, and says so`, async () => {
@@ -325,9 +455,10 @@ describe('modules that only a removed import led to', () => {
       expect(all).not.toContain('marker-');
       expect(all).not.toContain(root);
       expect(warnings.join()).toMatch(/pages\/index\.ts: only server code uses the import that leads to /);
+      expect(warnings.join()).toContain('anyone can read it');
 
       // The warning says to import it directly. That has to be the end of it.
-      const direct = { 'a style sheet': '../src/card.css', 'an element package': 'ui' }[name] ?? '../src/card.js';
+      const direct = { 'a style sheet': '../src/card.css', 'an element package': 'ui', 'a package that registers with a method': 'ui' }[name] ?? '../src/card.js';
       const after = await buildApp({
         ...PARTS,
         ...files,

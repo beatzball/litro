@@ -79,11 +79,43 @@ const isElementName = (n: SyntaxNode | null | undefined): boolean =>
 const isClassLike = (n: SyntaxNode | null | undefined): boolean =>
   n?.type === 'ClassExpression' || (n?.type === 'Identifier' && /^[A-Z]/.test(n.name));
 
+/** What a FAST or Elena element definition can hold. */
+const DEFINITION_KEYS = new Set([
+  'name', 'template', 'styles', 'attributes', 'shadowOptions', 'elementOptions', 'registry', 'templateOptions',
+  'lifecycleCallbacks', 'render',
+  'props', 'events', 'tagName',
+]);
+
+/**
+ * `{ name: 'x-card', template }`. A name that is not plain text may be one.
+ * `{ ...base, template }` may get its name from `base`, but `{ ...base, table }`
+ * is something else.
+ */
+function isElementDefinition(n: SyntaxNode): boolean {
+  const properties = n.properties as SyntaxNode[];
+  const onlyKnown = properties.every(
+    p => p.type === 'SpreadElement' || (!p.computed && DEFINITION_KEYS.has(p.key.name ?? p.key.value)),
+  );
+  return properties.some(p => {
+    if (p.type === 'SpreadElement') return onlyKnown;
+    if (p.computed || (p.key.name ?? p.key.value) !== 'name') return false;
+    const value = unwrap(p.value);
+    return value?.type !== 'Literal' || isElementName(value);
+  });
+}
+
 /**
  * True for a call that registers a custom element. A model definition such as
  * `sequelize.define('user', { ... })` in a server module is not one.
+ *
+ * A module that registers an element stays in the browser build, where anyone
+ * can read it, so a call that only looks like a registration must not count:
+ * `container.register('user-service', UserService)`, `bus.on('post-saved', Handler)`.
+ * Without `inPackage` a helper counts only when it is called by its own name.
+ * The source of an npm package is public already, so there any helper counts.
+ * `plainClasses` are the module's classes that extend nothing: no element is one.
  */
-function isRegistration(call: SyntaxNode): boolean {
+function isRegistration(call: SyntaxNode, inPackage: boolean, plainClasses: ReadonlySet<string>): boolean {
   const names = path(call.callee);
   const method = names[names.length - 1]!;
   const args = (call.arguments as SyntaxNode[]).map(a => unwrap(a));
@@ -96,17 +128,27 @@ function isRegistration(call: SyntaxNode): boolean {
     // `FASTElement.define(Card, ...)`, `FASTElement.compose(...).define()`.
     if (names.includes('compose')) return true;
     if (!/^[A-Z]/.test(names[0]!)) return false;
-    return args.length === 0 || args[0]!.type === 'ObjectExpression' || isClassLike(args[0]) || isElementName(args[0]);
+    if (args[0]?.type === 'ObjectExpression') return isElementDefinition(args[0]);
+    return args.length === 0 || isClassLike(args[0]) || isElementName(args[0]);
   }
   // `register('x-card', Card)`: a helper that calls `define`.
-  return args.some(isElementName) && args.some(isClassLike);
+  return (
+    (inPackage || names.length === 1) &&
+    args.some(isElementName) &&
+    args.some(a => isClassLike(a) && !(a!.type === 'ClassExpression' ? !a!.superClass : plainClasses.has(a!.name)))
+  );
 }
 
 /** True when evaluating the code registers a custom element. */
-export function registersElement(code: SyntaxNode | SyntaxNode[] | null | undefined): boolean {
+export function registersElement(code: SyntaxNode | SyntaxNode[] | null | undefined, inPackage = false): boolean {
+  const plainClasses = new Set<string>();
+  for (const s of Array.isArray(code) ? code : []) {
+    const decl = s.declaration ?? s;
+    if (decl.type === 'ClassDeclaration' && decl.id && !decl.superClass) plainClasses.add(decl.id.name);
+  }
   let found = false;
   walkExecuted(code, n => {
-    if (n.type === 'CallExpression' && isRegistration(n)) found = true;
+    if (n.type === 'CallExpression' && isRegistration(n, inPackage, plainClasses)) found = true;
     // `@define` with no argument list
     if (n.type === 'Decorator' && /^(?:customElement|define)$/i.test(path(n.expression).pop()!)) found = true;
   });
