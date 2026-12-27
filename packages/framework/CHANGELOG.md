@@ -1,5 +1,27 @@
 # litro
 
+## 0.20.1
+
+### Patch Changes
+
+- bf11193: Security: the client build now also removes a fetcher made with `definePageData` under a name of the app's own, for example after `export { definePageData as loader } from '@beatzball/litro'` or `const load = litro.definePageData`. When a module that browser code imports held such a fetcher, its source could be in the public source map, and what it imports could be in the public JavaScript, with no warning. An app that calls `definePageData` by its own name everywhere was not affected.
+
+  If your app does this, rebuild, deploy, delete the old files from your host and CDN, and replace any secret that was in that code.
+
+  A build can now stop with "calls definePageData() in a place that Litro cannot remove" for such a call inside an object, a class or a function, as it did for `definePageData` itself. Set the fetcher to a top-level constant.
+
+  Litro follows the simple ways to rename the function, not every one, for example not a name set inside a function, or one from an npm package. So the build now also prints a warning, "definePageData gets another name here", for each app file where another name stays in the browser build. Call `definePageData` by its own name, and the warning goes away.
+
+- bf11193: Security: the client build no longer takes a server module for a custom element. When a page used a module only in its `pageData` fetcher, and that module had a call such as `container.register('user-service', UserService)`, `bus.on('post-saved', Handler)` or `Post.define({ table })`, the whole module went into the public files, with a warning that did not say so. Now it is left out.
+
+  If you saw the build warning "registers an element or adds a style sheet" for a server module, rebuild, deploy, delete the old files from your host and CDN, and replace any secret that the module held.
+
+  The warning now says that anyone can read a module that stays. If an app registers an element with a method of an object of its own, for example `ui.register('x-card', Card)`, and only server code imports that module, the build now leaves the element out and names the call. Import the module directly in the page: `import './x-card.js'`.
+
+  Some server modules still look like an element, for example one that calls a plain function `register('user-service', UserService)` with a class that extends another class. Such a module still stays, with the warning. Read each of these warnings.
+
+- bf11193: A built server now stops on SIGTERM when its stdout and stderr are closed. In 0.20.0 a Node server then used 100% CPU, and only SIGKILL ended it. This happened when the program that started the server was gone. The fix is also in Bun and Deno server builds, where we did not test it. An app needs a rebuild to get the fix, and no other change.
+
 ## 0.20.0
 
 ### Minor Changes
